@@ -1,0 +1,586 @@
+---
+title: Troubleshooting
+description: Common issues and solutions when using the Deposit and Withdraw modals
+---
+
+This guide helps you diagnose and resolve common issues when integrating the Rhinestone Deposit Widget SDK.
+
+## Installation Issues
+
+<Accordion title="Module not found: @rhinestone/deposit-modal">
+  **Problem**: Import errors or module not found when trying to use the SDK.
+
+  **Solution**:
+  
+  1. Verify the package is installed:
+     ```bash
+     npm install @rhinestone/deposit-modal
+     # or
+     yarn add @rhinestone/deposit-modal
+     # or
+     bun add @rhinestone/deposit-modal
+     ```
+
+  2. Check your `package.json` includes the dependency:
+     ```json
+     {
+       "dependencies": {
+         "@rhinestone/deposit-modal": "^0.1.40"
+       }
+     }
+     ```
+
+  3. Ensure you're importing from the correct path:
+     ```tsx
+     // Correct
+     import { DepositModal } from "@rhinestone/deposit-modal/reown";
+     
+     // Incorrect
+     import { DepositModal } from "@rhinestone/deposit-modal";
+     ```
+</Accordion>
+
+<Accordion title="Styles not loading or modal appears unstyled">
+  **Problem**: The modal renders but has no styling, or appears broken visually.
+
+  **Solution**:
+  
+  You must import the CSS file in your component or app:
+  
+  ```tsx
+  import "@rhinestone/deposit-modal/styles.css";
+  ```
+  
+  Add this import at the top of your file, typically where you import the modal component:
+  
+  ```tsx
+  import { DepositModal } from "@rhinestone/deposit-modal/reown";
+  import "@rhinestone/deposit-modal/styles.css"; // Required!
+  ```
+</Accordion>
+
+## DepositModal Issues
+
+<Accordion title="Modal opens but shows 'Connect Wallet' and nothing happens">
+  **Problem**: Users click the connect button but no wallet connection flow appears.
+
+  **Solution**:
+  
+  You need to provide either a `reownAppId` or implement `onRequestConnect`:
+  
+  ```tsx
+  // Option 1: With Reown/WalletConnect
+  <DepositModal
+    reownAppId="your-project-id-here"
+    // ... other props
+  />
+  
+  // Option 2: With custom wallet connection (e.g., Privy)
+  <DepositModal
+    onRequestConnect={() => login()}
+    dappAddress={embeddedWalletAddress}
+    // ... other props
+  />
+  ```
+  
+  <Note>
+    Get your Reown project ID from [cloud.reown.com](https://cloud.reown.com)
+  </Note>
+</Accordion>
+
+<Accordion title="Transaction fails with 'Recipient address required'">
+  **Problem**: Deposit fails or doesn't proceed because no recipient is specified.
+
+  **Solution**:
+  
+  While `recipient` is optional, you should always provide it to ensure funds go to the correct address:
+  
+  ```tsx
+  <DepositModal
+    recipient={userAddress} // Your user's address
+    // ... other props
+  />
+  ```
+  
+  <Warning>
+    Without a recipient, funds may be sent to an unexpected address. Always specify the recipient in production.
+  </Warning>
+</Accordion>
+
+<Accordion title="Unsupported token or chain error">
+  **Problem**: Error message about unsupported token or chain.
+
+  **Solution**:
+  
+  1. Verify your chain ID is supported:
+     ```tsx
+     import { SOURCE_CHAINS } from "@rhinestone/deposit-modal/constants";
+     
+     console.log(SOURCE_CHAINS);
+     // Check if your chain is in the list
+     ```
+
+  2. Check if the token is supported on that chain:
+     ```tsx
+     import { getSupportedTokenSymbolsForChain } from "@rhinestone/deposit-modal/constants";
+     
+     const tokens = getSupportedTokenSymbolsForChain(8453); // Base
+     console.log(tokens); // ["ETH", "USDC", "DAI", ...]
+     ```
+
+  3. Use the correct token address:
+     ```tsx
+     import { getTokenAddress, NATIVE_TOKEN_ADDRESS } from "@rhinestone/deposit-modal/constants";
+     
+     // For USDC on Base
+     const usdcAddress = getTokenAddress("USDC", 8453);
+     
+     // For native ETH
+     const ethAddress = NATIVE_TOKEN_ADDRESS;
+     ```
+</Accordion>
+
+<Accordion title="Min/Max deposit limits not enforced">
+  **Problem**: Users can deposit amounts outside your specified limits.
+
+  **Solution**:
+  
+  Ensure you're passing limits through `uiConfig`:
+  
+  ```tsx
+  <DepositModal
+    uiConfig={{
+      maxDepositUsd: 1000,  // Maximum $1000
+      minDepositUsd: 10,    // Minimum $10
+    }}
+    // ... other props
+  />
+  ```
+  
+  <Note>
+    Limits are enforced in USD equivalent, not token amount.
+  </Note>
+</Accordion>
+
+## WithdrawModal Issues
+
+<Accordion title="Modal doesn't render or shows validation error">
+  **Problem**: WithdrawModal fails to display or shows a validation error.
+
+  **Solution**:
+  
+  The `safeAddress` must be a valid, checksummed Ethereum address:
+  
+  ```tsx
+  import { isAddress, getAddress } from "viem";
+  
+  // Validate the address
+  const safeAddr = "0x1234...";
+  if (!isAddress(safeAddr, { strict: false })) {
+    console.error("Invalid Safe address");
+    return;
+  }
+  
+  // Ensure it's checksummed
+  const checksummedAddress = getAddress(safeAddr);
+  
+  <WithdrawModal
+    safeAddress={checksummedAddress}
+    // ... other props
+  />
+  ```
+</Accordion>
+
+<Accordion title="'Privy embedded wallet not available' error">
+  **Problem**: Error thrown when trying to sign a withdrawal transaction.
+
+  **Solution**:
+  
+  1. Ensure the user is logged in with Privy:
+     ```tsx
+     import { usePrivy } from "@privy-io/react-auth";
+     
+     function MyComponent() {
+       const { login, authenticated } = usePrivy();
+       
+       if (!authenticated) {
+         return <button onClick={login}>Login First</button>;
+       }
+       
+       // Now show WithdrawModal
+     }
+     ```
+
+  2. Verify your signing handler is correctly set up:
+     ```tsx
+     import { useWallets, getEmbeddedConnectedWallet } from "@privy-io/react-auth";
+     
+     const handleSignTransaction = async (request: SafeTransactionRequest) => {
+       const embeddedWallet = getEmbeddedConnectedWallet(wallets);
+       if (!embeddedWallet) {
+         throw new Error("No embedded wallet found");
+       }
+       // ... signing logic
+     };
+     ```
+
+  3. Ensure you're passing the handler to the modal:
+     ```tsx
+     <WithdrawModal
+       onSignTransaction={handleSignTransaction}
+       // ... other props
+     />
+     ```
+</Accordion>
+
+<Accordion title="Safe signature verification fails">
+  **Problem**: Transaction signing completes but Safe rejects the signature.
+
+  **Solution**:
+  
+  When using `personal_sign`, you must adjust the v value by +4:
+  
+  ```tsx
+  import { hexToBytes, toHex } from "viem";
+  
+  const rawSignature = await provider.request({
+    method: "personal_sign",
+    params: [request.safeTxHash, signerAddress],
+  });
+  
+  // CRITICAL: Adjust v by +4 for Safe's eth_sign verification
+  const sigBytes = hexToBytes(rawSignature);
+  sigBytes[64] += 4;  // This line is required!
+  const signature = toHex(sigBytes);
+  
+  return { signature };
+  ```
+  
+  <Warning>
+    Forgetting the v+4 adjustment will cause Safe to reject the signature as invalid.
+  </Warning>
+</Accordion>
+
+<Accordion title="onSignTransaction not called">
+  **Problem**: The withdrawal flow doesn't trigger your signing function.
+
+  **Solution**:
+  
+  1. Don't provide `reownAppId` when using `onSignTransaction`:
+     ```tsx
+     // Incorrect - conflicts with embedded signing
+     <WithdrawModal
+       reownAppId="abc123"
+       onSignTransaction={handleSign}
+     />
+     
+     // Correct - use one method
+     <WithdrawModal
+       onSignTransaction={handleSign}
+       dappAddress={embeddedWalletAddress}
+     />
+     ```
+
+  2. Ensure `dappAddress` is provided when using embedded wallets:
+     ```tsx
+     <WithdrawModal
+       dappAddress={embeddedWalletAddress}
+       onSignTransaction={handleSign}
+       // ... other props
+     />
+     ```
+</Accordion>
+
+## Theme & Styling Issues
+
+<Accordion title="Custom theme colors not applying">
+  **Problem**: Theme colors specified in props don't appear in the modal.
+
+  **Solution**:
+  
+  1. Ensure colors are in hex format:
+     ```tsx
+     // Correct
+     theme={{ ctaColor: "#0090ff" }}
+     
+     // Incorrect
+     theme={{ ctaColor: "blue" }}
+     theme={{ ctaColor: "rgb(0, 144, 255)" }}
+     ```
+
+  2. Check that you're not conflicting with undefined values:
+     ```tsx
+     // Correct
+     theme={{
+       mode: "dark",
+       ctaColor: "#0090ff",
+       fontColor: "#ffffff", // Defined
+     }}
+     
+     // Incorrect - undefined disables custom colors
+     theme={{
+       mode: "dark",
+       ctaColor: "#0090ff",
+       fontColor: undefined, // Will use auto color
+     }}
+     ```
+</Accordion>
+
+<Accordion title="Border radius not changing">
+  **Problem**: Modal corners don't match the specified radius.
+
+  **Solution**:
+  
+  The radius prop uses preset values, not pixel amounts:
+  
+  ```tsx
+  theme={{
+    radius: "sm",  // 0-4px
+    radius: "md",  // 5-10px
+    radius: "lg",  // 11px+
+  }}
+  
+  // NOT:
+  theme={{ radius: "14px" }} // Incorrect
+  ```
+  
+  If you need a specific pixel value, use the closest preset.
+</Accordion>
+
+<Accordion title="Logo not displaying in modal">
+  **Problem**: Logo URL is provided but image doesn't show.
+
+  **Solution**:
+  
+  1. Enable logo display in `uiConfig`:
+     ```tsx
+     <DepositModal
+       branding={{ logoUrl: "https://example.com/logo.png" }}
+       uiConfig={{ showLogo: true }} // Required!
+       // ... other props
+     />
+     ```
+
+  2. Verify the URL is accessible and returns an image:
+     ```tsx
+     // Test in browser console or check network tab
+     fetch("https://example.com/logo.png")
+       .then(r => console.log(r.status)) // Should be 200
+     ```
+
+  3. Check for CORS issues if loading from a different domain
+</Accordion>
+
+## Performance Issues
+
+<Accordion title="Modal is slow to open or laggy">
+  **Problem**: Performance issues when opening or interacting with the modal.
+
+  **Solution**:
+  
+  1. Use `inline={false}` (default) for better performance:
+     ```tsx
+     <DepositModal
+       inline={false} // Renders as overlay (better performance)
+       // ... other props
+     />
+     ```
+
+  2. Avoid recreating the component on every render:
+     ```tsx
+     // Use a stable key or avoid unnecessary re-mounts
+     const modalKey = useMemo(() => 
+       `${targetChain}-${targetToken}`,
+       [targetChain, targetToken]
+     );
+     
+     <DepositModal key={modalKey} />
+     ```
+
+  3. Lazy load the modal if it's not immediately needed:
+     ```tsx
+     import { lazy, Suspense } from "react";
+     
+     const LazyDepositModal = lazy(() => 
+       import("@rhinestone/deposit-modal/reown").then(m => ({
+         default: m.DepositModal
+       }))
+     );
+     
+     <Suspense fallback={null}>
+       {isOpen && <LazyDepositModal ... />}
+     </Suspense>
+     ```
+</Accordion>
+
+## Session Signing Issues
+
+<Accordion title="Session keys not working across chains">
+  **Problem**: Session signing fails when user switches between chains.
+
+  **Solution**:
+  
+  Include all required chains in `sessionChainIds`:
+  
+  ```tsx
+  <DepositModal
+    targetChain={8453}
+    sessionChainIds={[
+      8453,   // Base
+      42161,  // Arbitrum
+      10,     // Optimism
+      // Include all chains your app supports
+    ]}
+    // ... other props
+  />
+  ```
+  
+  <Info>
+    The SDK automatically includes the target chain, so you don't need to duplicate it.
+  </Info>
+</Accordion>
+
+<Accordion title="Too many signature requests">
+  **Problem**: Users are asked to sign too many transactions.
+
+  **Solution**:
+  
+  1. Use session signing for better UX:
+     ```tsx
+     <DepositModal
+       sessionChainIds={[8453, 42161, 10]}
+       // ... other props
+     />
+     ```
+
+  2. Set `waitForFinalTx={false}` to reduce wait times:
+     ```tsx
+     <DepositModal
+       waitForFinalTx={false}
+       // ... other props
+     />
+     ```
+</Accordion>
+
+## Transaction Issues
+
+<Accordion title="Transaction pending forever">
+  **Problem**: Transaction shows as pending but never completes.
+
+  **Solution**:
+  
+  1. Check if you're waiting for final confirmation:
+     ```tsx
+     // For faster UX, use pre-confirmation
+     <DepositModal
+       waitForFinalTx={false}
+       // ... other props
+     />
+     ```
+
+  2. Verify the chain is not experiencing network issues
+
+  3. Check your `onDepositComplete` or `onWithdrawComplete` handlers are implemented:
+     ```tsx
+     <DepositModal
+       onDepositComplete={(data) => {
+         console.log("Transaction completed", data);
+         // Update your UI
+       }}
+       onError={(error) => {
+         console.error("Transaction failed", error);
+         // Handle the error
+       }}
+     />
+     ```
+</Accordion>
+
+<Accordion title="Insufficient funds error">
+  **Problem**: Transaction fails with insufficient funds message.
+
+  **Solution**:
+  
+  1. Verify the user has enough balance in their wallet
+
+  2. Account for gas fees - users need native tokens for gas:
+     ```tsx
+     // For example, withdrawing USDC on Base requires ETH for gas
+     ```
+
+  3. Check if amount exceeds balance:
+     ```tsx
+     // Use balance display to help users
+     <DepositModal
+       uiConfig={{
+         balance: {
+           title: "Your Balance",
+           amount: userBalanceFormatted,
+         }
+       }}
+     />
+     ```
+</Accordion>
+
+## Type Errors (TypeScript)
+
+<Accordion title="Type errors with Address type">
+  **Problem**: TypeScript errors about Address type mismatches.
+
+  **Solution**:
+  
+  Import and use the `Address` type from viem:
+  
+  ```tsx
+  import type { Address } from "viem";
+  
+  const recipientAddress: Address = "0x...";
+  
+  <DepositModal
+    recipient={recipientAddress as Address}
+    targetToken={tokenAddress as Address}
+  />
+  ```
+</Accordion>
+
+<Accordion title="SafeTransactionRequest type not found">
+  **Problem**: TypeScript can't find the SafeTransactionRequest type.
+
+  **Solution**:
+  
+  Import from the correct path:
+  
+  ```tsx
+  import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+  
+  const handleSign = async (
+    request: SafeTransactionRequest
+  ): Promise<{ signature: Hex }> => {
+    // ... signing logic
+  };
+  ```
+</Accordion>
+
+## Getting Help
+
+<Info>
+  If you're still experiencing issues after trying these solutions:
+  
+  1. Check the [GitHub repository](https://github.com/rhinestonewtf/deposit-widget) for known issues
+  2. Review the complete API documentation for [DepositModal](/reference/deposit-modal) and [WithdrawModal](/reference/withdraw-modal)
+  3. Ensure you're using the latest version of `@rhinestone/deposit-modal`
+</Info>
+
+<Tip>
+  Enable console logging to debug issues:
+  
+  ```tsx
+  <DepositModal
+    onDepositComplete={(data) => {
+      console.log("Deposit complete:", data);
+    }}
+    onError={(error) => {
+      console.error("Deposit error:", error);
+    }}
+  />
+  ```
+</Tip>

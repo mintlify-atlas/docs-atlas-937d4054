@@ -1,0 +1,421 @@
+---
+title: 'Using the Configurator'
+description: 'Learn how to use the interactive configurator to customize and preview your deposit and withdraw flows'
+---
+
+The Rhinestone Deposit Widget Demo includes a powerful interactive configurator that lets you customize every aspect of your modal and see the changes in real-time.
+
+## Overview
+
+The configurator panel is located on the left side of the demo application and provides controls for:
+
+- Flow mode (deposit or withdraw)
+- Source and destination configuration
+- Theme and appearance
+- UI customization
+- Session signing options
+
+<Note>
+The configurator automatically generates implementation code based on your configuration. Click **View Code** to see the exact props you need.
+</Note>
+
+## Mode Configuration
+
+<Steps>
+  <Step title="Select Flow Type">
+    Choose between **Deposit** and **Withdraw** flows using the Flow toggle.
+
+    ```tsx
+    // Deposit flow
+    <DepositModal
+      isOpen={true}
+      onClose={() => setIsOpen(false)}
+      // ... other props
+    />
+
+    // Withdraw flow
+    <WithdrawModal
+      isOpen={true}
+      onClose={() => setIsOpen(false)}
+      // ... other props
+    />
+    ```
+  </Step>
+
+  <Step title="Toggle Modal Visibility">
+    Use the **Show Modal** toggle to open or close the modal preview. This helps you test the modal's appearance and behavior.
+  </Step>
+</Steps>
+
+## Source Configuration (Withdraw Only)
+
+When you select the withdraw flow, you'll see additional source configuration options:
+
+<Accordion title="Safe Configuration">
+  **Safe Address**: Enter the address of the Safe account you want to withdraw from. This is required for the withdraw flow.
+
+  ```tsx
+  <WithdrawModal
+    safeAddress="0x..."
+    sourceChain={8453}
+    sourceToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+    // ... other props
+  />
+  ```
+
+  <Warning>
+  The withdraw modal requires a valid Safe address to function. The preview will show a placeholder until you enter one.
+  </Warning>
+</Accordion>
+
+<Accordion title="Source Chain">
+  Select the blockchain where the Safe is deployed. Available options include:
+
+  - Ethereum Mainnet (1)
+  - Base (8453)
+  - Arbitrum (42161)
+  - Optimism (10)
+  - Polygon (137)
+  - And more...
+</Accordion>
+
+<Accordion title="Source Token">
+  Choose which token to withdraw from the Safe. Available tokens depend on the selected chain. Common options include ETH, USDC, USDT, and DAI.
+</Accordion>
+
+## Destination Configuration
+
+Configure where funds should be sent:
+
+### Chain Selection
+
+Select the destination blockchain from the supported networks. The configurator automatically filters to show only chains with available token support.
+
+```tsx
+// Chain IDs from the demo
+const CHAIN_OPTIONS = SOURCE_CHAINS.filter(
+  (chain) =>
+    MAINNET_CHAIN_IDS.has(chain.id) &&
+    getSelectableSymbolsForChain(chain.id).length > 0
+);
+```
+
+### Token Selection
+
+Choose the destination token. When you change chains, the configurator intelligently preserves your token selection if available, or selects the first available token.
+
+```tsx
+<DepositModal
+  targetChain={8453}
+  targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" // USDC on Base
+  // ... other props
+/>
+```
+
+### Amount Prefill
+
+Optionally prefill the amount field to streamline the user experience:
+
+```tsx
+<DepositModal
+  defaultAmount="10"
+  // ... other props
+/>
+```
+
+### Recipient Address
+
+<Tip>
+For **deposit flows**, set the recipient to the user's address when installing the widget in your application. For **withdraw flows**, this is where funds will be sent on the destination chain.
+</Tip>
+
+```tsx
+<DepositModal
+  recipient={userAddress}
+  // ... other props
+/>
+```
+
+### Transaction Confirmation
+
+Control whether to wait for final transaction confirmation:
+
+```tsx
+<DepositModal
+  waitForFinalTx={false} // Faster UX with pre-confirmation
+  // ... other props
+/>
+```
+
+<Info>
+For faster transaction confirmation, Rhinestone marks an intent as complete when the solver delivers a pre-confirmation. Enable `waitForFinalTx` if you need to wait for the final on-chain transaction.
+</Info>
+
+## Session Signing Configuration
+
+The configurator provides two modes for session signing:
+
+<Tabs>
+  <Tab title="Auto Mode">
+    The modal automatically determines which chains to include in the session key based on internal defaults and the target chain.
+
+    ```tsx
+    <DepositModal
+      // sessionChainIds not specified - uses auto mode
+      targetChain={8453}
+      // ... other props
+    />
+    ```
+  </Tab>
+
+  <Tab title="Custom Mode">
+    Manually select which chains to include in the session key. This is useful for optimizing gas costs or limiting scope.
+
+    ```tsx
+    <DepositModal
+      sessionChainIds={[8453, 42161, 10]} // Base, Arbitrum, Optimism
+      targetChain={8453}
+      // ... other props
+    />
+    ```
+
+    <Note>
+    The target chain is always included, even if not specified in `sessionChainIds`.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Appearance Customization
+
+The configurator provides extensive theming options:
+
+### Theme Mode
+
+Toggle between light and dark mode:
+
+```tsx
+<DepositModal
+  theme={{
+    mode: "dark", // or "light"
+  }}
+  // ... other props
+/>
+```
+
+### Accent Color
+
+Choose from preset colors or use a custom color picker:
+
+- Default (inherit)
+- Blue (#0090ff)
+- Indigo (#6e56cf)
+- Emerald (#30a46c)
+- Rose (#e5484d)
+- Amber (#f59e0b)
+- Neutral (#18181b)
+- Custom (color picker)
+
+```tsx
+<DepositModal
+  theme={{
+    mode: "light",
+    ctaColor: "#30a46c",
+  }}
+  // ... other props
+/>
+```
+
+### Border Radius
+
+Adjust the border radius from 0-24px using the slider:
+
+```tsx
+<DepositModal
+  theme={{
+    mode: "light",
+    radius: "lg", // "sm" (0-4px), "md" (5-10px), "lg" (11-24px)
+  }}
+  // ... other props
+/>
+```
+
+### Branding
+
+Customize the modal title and logo:
+
+```tsx
+<DepositModal
+  branding={{
+    title: "My App",
+    logoUrl: "https://example.com/logo.png",
+  }}
+  // ... other props
+/>
+```
+
+### Advanced Colors
+
+Fine-tune individual color elements:
+
+<CodeGroup>
+```tsx Font Color
+<DepositModal
+  theme={{
+    fontColor: "#000000",
+  }}
+/>
+```
+
+```tsx Icon Color
+<DepositModal
+  theme={{
+    iconColor: "#30a46c",
+  }}
+/>
+```
+
+```tsx CTA Hover
+<DepositModal
+  theme={{
+    ctaHoverColor: "#2d9a5f",
+  }}
+/>
+```
+
+```tsx Border Color
+<DepositModal
+  theme={{
+    borderColor: "#e5e5e5",
+  }}
+/>
+```
+
+```tsx Background
+<DepositModal
+  theme={{
+    backgroundColor: "#ffffff",
+  }}
+/>
+```
+</CodeGroup>
+
+## UI Configuration
+
+Customize the user interface elements:
+
+### Logo Display
+
+```tsx
+<DepositModal
+  uiConfig={{
+    showLogo: true,
+  }}
+  branding={{
+    logoUrl: "https://example.com/logo.png",
+  }}
+/>
+```
+
+### Stepper
+
+Show or hide the progress stepper:
+
+```tsx
+<DepositModal
+  uiConfig={{
+    showStepper: true,
+  }}
+/>
+```
+
+### Balance Display
+
+Show custom balance information:
+
+```tsx
+<DepositModal
+  uiConfig={{
+    balance: {
+      title: "Nexus balance",
+      amount: "$322.64", // Optional
+    },
+  }}
+/>
+```
+
+### Deposit Limits
+
+Set minimum and maximum deposit amounts in USD:
+
+```tsx
+<DepositModal
+  uiConfig={{
+    maxDepositUsd: 100,
+    minDepositUsd: 5,
+  }}
+/>
+```
+
+<Warning>
+Deposit limits only apply to the deposit flow. They are not available for the withdraw flow.
+</Warning>
+
+## Viewing Generated Code
+
+<Steps>
+  <Step title="Click View Code">
+    At the bottom of the configurator panel, click the **View Code** button to reveal the generated implementation.
+  </Step>
+
+  <Step title="Review Implementation">
+    The code block shows the exact props and configuration based on your selections:
+
+    ```tsx
+    import { DepositModal } from "@rhinestone/deposit-modal/reown";
+    import "@rhinestone/deposit-modal/styles.css";
+
+    <DepositModal
+      isOpen={isOpen}
+      onClose={() => setIsOpen(false)}
+      dappAddress={dappAddress}
+      targetChain={8453}
+      targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      recipient="0x..."
+      theme={{
+        mode: "light",
+        radius: "lg",
+      }}
+      branding={{
+        title: "Deposit",
+      }}
+      onDepositComplete={(data) => console.log("Complete", data)}
+    />
+    ```
+  </Step>
+
+  <Step title="Copy to Your Project">
+    Use the **Copy** button to copy the code to your clipboard, then paste it into your project.
+  </Step>
+</Steps>
+
+## Live Preview
+
+The right side of the demo shows a live preview of the modal with your current configuration. The preview updates in real-time as you make changes.
+
+<Tip>
+Try different combinations of settings to find the perfect look and feel for your application. The preview makes it easy to experiment without writing any code.
+</Tip>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Deposit Flow" icon="arrow-down" href="/guides/deposit-flow">
+    Learn how the deposit flow works in detail
+  </Card>
+  <Card title="Withdraw Flow" icon="arrow-up" href="/guides/withdraw-flow">
+    Understand the withdraw flow implementation
+  </Card>
+  <Card title="Embedded Wallets" icon="wallet" href="/guides/embedded-wallets">
+    Integrate embedded wallet support
+  </Card>
+</CardGroup>

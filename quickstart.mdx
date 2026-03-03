@@ -1,80 +1,248 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start
+description: Get the Rhinestone Deposit Widget Demo running locally in minutes
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+Before you begin, ensure you have one of the following package managers installed:
 
-### Step 1: Set up your local environment
+- **Node.js** 20+ with npm, yarn, or pnpm
+- **Bun** (recommended for fastest installation)
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+## Installation
 
-### Step 2: Deploy your changes
+<Steps>
+  <Step title="Clone the repository">
+    Clone the deposit widget demo repository to your local machine:
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    git clone https://github.com/rhinestonewtf/deposit-widget-demo.git
+    cd deposit-widget-demo
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    <Tip>
+      You can also fork the repository on GitHub to customize it for your own use case.
+    </Tip>
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Install dependencies">
+    Install the project dependencies using your preferred package manager:
 
-### Step 3: Go live
+    <CodeGroup>
+      ```bash npm
+      npm install
+      ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+      ```bash yarn
+      yarn install
+      ```
 
-## Next steps
+      ```bash pnpm
+      pnpm install
+      ```
 
-Now that you have your docs running, explore these key features:
+      ```bash bun
+      bun install
+      ```
+    </CodeGroup>
+
+    The demo uses these key dependencies:
+
+    - `@rhinestone/deposit-modal` - The core SDK for deposit/withdraw modals
+    - `@reown/appkit` - Wallet connection interface
+    - `@privy-io/react-auth` - Optional embedded wallet provider
+    - `wagmi` and `viem` - Ethereum interaction libraries
+  </Step>
+
+  <Step title="Set up environment variables (optional)">
+    The demo works out of the box, but for full functionality you can configure:
+
+    ```bash
+    # For wallet connection via Reown (WalletConnect)
+    NEXT_PUBLIC_REOWN_PROJECT_ID=your_reown_project_id
+
+    # For Rhinestone API features
+    NEXT_PUBLIC_RHINESTONE_API_KEY=your_rhinestone_api_key
+    ```
+
+    <Info>
+      - Get a Reown Project ID at [cloud.reown.com](https://cloud.reown.com)
+      - Contact Rhinestone for an API key if needed for production features
+    </Info>
+
+    <Warning>
+      Without a Reown Project ID, wallet connection features will be limited. The demo will still work for exploring the configurator UI.
+    </Warning>
+  </Step>
+
+  <Step title="Start the development server">
+    Run the Next.js development server:
+
+    <CodeGroup>
+      ```bash npm
+      npm run dev
+      ```
+
+      ```bash yarn
+      yarn dev
+      ```
+
+      ```bash pnpm
+      pnpm dev
+      ```
+
+      ```bash bun
+      bun run dev
+      ```
+    </CodeGroup>
+
+    The server will start on [http://localhost:3000](http://localhost:3000) by default.
+
+    <Note>
+      The demo uses webpack mode (`next dev --webpack`) for compatibility with certain dependencies.
+    </Note>
+  </Step>
+
+  <Step title="Open the demo in your browser">
+    Navigate to [http://localhost:3000](http://localhost:3000) to access the interactive configurator.
+
+    You should see:
+
+    - **Left panel**: Configuration controls for mode, chains, tokens, theming, and UI options
+    - **Right panel**: Live preview of the deposit or withdraw modal
+    - **Header**: Links to documentation and embedded wallet login (if Privy is configured)
+
+    <img src="/images/demo-interface.png" alt="Demo Interface" />
+  </Step>
+</Steps>
+
+## Using the Demo
+
+Once the demo is running, you can:
+
+### Configure the Flow
+
+<Tabs>
+  <Tab title="Deposit Mode">
+    1. Set **Flow** to "Deposit" in the Mode section
+    2. Select a **Destination Chain** (e.g., Base, Arbitrum, Optimism)
+    3. Choose a **Token** to deposit (USDC, ETH, etc.)
+    4. Enter a **Recipient** address (defaults to `0x0197d7FaFCA118Bc91f6854B9A2ceea94E676585`)
+    5. Optionally set a **Prefilled Amount** to pre-populate the modal
+    6. Configure **Session Signing** scope (Auto or Custom chains)
+
+    The preview will update in real-time to show your deposit flow.
+  </Tab>
+
+  <Tab title="Withdraw Mode">
+    1. Set **Flow** to "Withdraw" in the Mode section
+    2. Enter a **Safe Address** (the smart account to withdraw from)
+    3. Select **Source Chain** and **Token** (where funds currently are)
+    4. Select **Destination Chain** and **Token** (where to send funds)
+    5. Enter a **Recipient** address for the withdrawal
+    6. Configure session signing and other options
+
+    <Warning>
+      You must enter a valid Safe address to preview the withdraw flow.
+    </Warning>
+  </Tab>
+</Tabs>
+
+### Customize the Appearance
+
+The **Appearance** section lets you customize the modal's visual style:
+
+- **Mode**: Switch between light and dark themes
+- **Accent**: Choose from preset colors or use a custom hex color
+- **Radius**: Adjust border radius from 0-24px with a slider
+- **Title**: Set the modal header text (defaults to "Deposit" or "Withdraw")
+- **Icon URL**: Provide a custom logo URL (defaults to Rhinestone's GitHub avatar)
+- **Advanced Colors**: Customize font, icon, CTA hover, border, and background colors
+
+### Configure UI Options
+
+The **UI Config** section provides additional controls:
+
+- **Show Logo**: Display your brand icon in the modal header
+- **Show Stepper**: Show progress steps during the flow
+- **Balance Title/Amount**: Display user's current balance with custom formatting
+- **Max/Min Deposit USD**: Set deposit limits in USD (deposit mode only)
+
+### Generate Code
+
+Click **View Code** at the bottom of the config panel to see the exact React code needed to implement your configuration:
+
+```tsx
+import { DepositModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+
+<DepositModal
+  isOpen={isOpen}
+  onClose={() => setIsOpen(false)}
+  dappAddress={dappAddress}
+  targetChain={8453}
+  targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+  recipient="0x0197d7FaFCA118Bc91f6854B9A2ceea94E676585"
+  theme={{
+    mode: "light",
+    radius: "md",
+  }}
+  onDepositComplete={(data) => console.log("Complete", data)}
+/>
+```
+
+Copy this code directly into your application to implement the deposit modal with your chosen configuration.
+
+## What's Next?
+
+Now that you have the demo running:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Explore SDK Features" icon="compass" href="/guides/overview">
+    Learn about the architecture and capabilities of the deposit modal SDK
+  </Card>
+  <Card title="Customize Your Implementation" icon="palette" href="/guides/configuration">
+    Deep dive into theming, branding, and advanced configuration options
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference">
+    View complete prop documentation for DepositModal and WithdrawModal
+  </Card>
+  <Card title="Integration Guide" icon="puzzle-piece" href="/guides/integration">
+    Learn how to integrate the modal into your production application
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Module not found errors">
+    If you see module resolution errors, ensure you're using Node.js 20+ and try deleting `node_modules` and your lockfile, then reinstalling:
+
+    ```bash
+    rm -rf node_modules package-lock.json
+    npm install
+    ```
+  </Accordion>
+
+  <Accordion title="Wallet connection not working">
+    Make sure you've set `NEXT_PUBLIC_REOWN_PROJECT_ID` in your environment. Without this, the Reown AppKit cannot initialize wallet connections.
+  </Accordion>
+
+  <Accordion title="Preview shows 'Enter a valid Safe address'">
+    In withdraw mode, you must enter a valid Ethereum address in the **Safe Address** field. Use a test Safe address or create one on [app.safe.global](https://app.safe.global).
+  </Accordion>
+
+  <Accordion title="Build fails with webpack errors">
+    The demo uses `--webpack` flag for compatibility. If you encounter webpack-specific errors, ensure you're using the exact scripts from `package.json`:
+
+    ```json
+    "dev": "next dev --webpack",
+    "build": "next build --webpack"
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Tip>
+  For additional help, check the [GitHub repository](https://github.com/rhinestonewtf/deposit-widget-demo) or reach out to the Rhinestone team.
+</Tip>

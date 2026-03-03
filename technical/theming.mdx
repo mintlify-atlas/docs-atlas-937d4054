@@ -1,0 +1,574 @@
+---
+title: Theming
+description: Customize the deposit widget's appearance to match your brand
+---
+
+The Rhinestone Deposit Widget offers extensive theming capabilities, allowing you to customize colors, borders, typography, and UI elements to match your application's design system. This page covers all available theming options with real examples from the source code.
+
+## Quick Start
+
+Import the widget styles and apply basic theming:
+
+```tsx
+import { DepositModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+
+function App() {
+  return (
+    <DepositModal
+      isOpen={true}
+      onClose={() => setIsOpen(false)}
+      targetChain={8453}
+      targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      theme={{
+        mode: "dark",
+        radius: "lg",
+        ctaColor: "#6e56cf",
+      }}
+    />
+  );
+}
+```
+
+## Theme Configuration
+
+The `theme` prop accepts an object with the following properties:
+
+### Theme Object Structure
+
+```typescript
+theme={{
+  mode: "light" | "dark",
+  radius: "sm" | "md" | "lg",
+  fontColor?: string,
+  iconColor?: string,
+  ctaColor?: string,
+  ctaHoverColor?: string,
+  borderColor?: string,
+  backgroundColor?: string,
+}}
+```
+
+## Mode
+
+Control the overall color scheme of the widget.
+
+<Tabs>
+  <Tab title="Light Mode">
+    ```tsx
+    <DepositModal
+      theme={{ mode: "light" }}
+      // ... other props
+    />
+    ```
+    
+    Light mode uses:
+    - White/light backgrounds
+    - Dark text for contrast
+    - Subtle shadows and borders
+  </Tab>
+  
+  <Tab title="Dark Mode">
+    ```tsx
+    <DepositModal
+      theme={{ mode: "dark" }}
+      // ... other props
+    />
+    ```
+    
+    Dark mode uses:
+    - Dark backgrounds
+    - Light text for readability
+    - Enhanced contrast for accents
+  </Tab>
+</Tabs>
+
+<Note>
+  The demo configurator defaults to light mode. You can toggle between modes in the Appearance section.
+</Note>
+
+## Border Radius
+
+Control the roundness of UI elements throughout the widget.
+
+<CardGroup cols={3}>
+  <Card title="Small (sm)">
+    **0-4px**
+    
+    Sharp, minimal rounding for modern, geometric designs.
+    
+    ```tsx
+    theme={{ radius: "sm" }}
+    ```
+  </Card>
+  
+  <Card title="Medium (md)">
+    **5-10px**
+    
+    Balanced rounding for general use.
+    
+    ```tsx
+    theme={{ radius: "md" }}
+    ```
+  </Card>
+  
+  <Card title="Large (lg)">
+    **11-24px**
+    
+    Soft, friendly curves for approachable designs.
+    
+    ```tsx
+    theme={{ radius: "lg" }}
+    ```
+  </Card>
+</CardGroup>
+
+### Radius Mapping
+
+From `app/page.tsx:867-871`:
+
+```typescript
+radius:
+  borderRadius <= 4
+    ? "sm"
+    : borderRadius <= 10
+      ? "md"
+      : "lg",
+```
+
+## Color Customization
+
+All color properties accept hex color values (e.g., `"#0090ff"`) or remain `undefined` for automatic defaults.
+
+### Font Color
+
+Customize the primary text color throughout the widget:
+
+```tsx
+<DepositModal
+  theme={{
+    fontColor: "#18181b", // Dark gray for light mode
+  }}
+/>
+```
+
+<Tip>
+  Leave `fontColor` undefined to use the automatic color that adapts to the `mode`.
+</Tip>
+
+### Icon Color
+
+Set the color for icons and decorative elements:
+
+```tsx
+<DepositModal
+  theme={{
+    iconColor: "#6e56cf", // Indigo for brand consistency
+  }}
+/>
+```
+
+### CTA (Call-to-Action) Color
+
+Define the primary action button color:
+
+```tsx
+<DepositModal
+  theme={{
+    ctaColor: "#0090ff", // Bright blue for primary actions
+  }}
+/>
+```
+
+### CTA Hover Color
+
+Set the hover state color for buttons:
+
+```tsx
+<DepositModal
+  theme={{
+    ctaColor: "#0090ff",
+    ctaHoverColor: "#0077cc", // Darker blue on hover
+  }}
+/>
+```
+
+<Warning>
+  Ensure sufficient contrast between `ctaColor` and `ctaHoverColor` for accessible hover feedback.
+</Warning>
+
+### Border Color
+
+Customize borders throughout the interface:
+
+```tsx
+<DepositModal
+  theme={{
+    borderColor: "#e4e4e7", // Subtle gray borders
+  }}
+/>
+```
+
+### Background Color
+
+Set the main background color of the modal:
+
+```tsx
+<DepositModal
+  theme={{
+    backgroundColor: "#ffffff", // Pure white background
+  }}
+/>
+```
+
+## Preset Accent Colors
+
+The demo configurator includes these accent color presets:
+
+<Tabs>
+  <Tab title="Blue">
+    ```typescript
+    ctaColor: "#0090ff"
+    ```
+    Professional and trustworthy
+  </Tab>
+  
+  <Tab title="Indigo">
+    ```typescript
+    ctaColor: "#6e56cf"
+    ```
+    Modern and sophisticated
+  </Tab>
+  
+  <Tab title="Emerald">
+    ```typescript
+    ctaColor: "#30a46c"
+    ```
+    Fresh and growth-oriented
+  </Tab>
+  
+  <Tab title="Rose">
+    ```typescript
+    ctaColor: "#e5484d"
+    ```
+    Bold and attention-grabbing
+  </Tab>
+  
+  <Tab title="Amber">
+    ```typescript
+    ctaColor: "#f59e0b"
+    ```
+    Warm and energetic
+  </Tab>
+  
+  <Tab title="Neutral">
+    ```typescript
+    ctaColor: "#18181b"
+    ```
+    Minimal and understated
+  </Tab>
+</Tabs>
+
+From `app/page.tsx:59-67`:
+
+```typescript
+const ACCENT_PRESETS = [
+  { label: "Default", value: "" },
+  { label: "Blue", value: "#0090ff" },
+  { label: "Indigo", value: "#6e56cf" },
+  { label: "Emerald", value: "#30a46c" },
+  { label: "Rose", value: "#e5484d" },
+  { label: "Amber", value: "#f59e0b" },
+  { label: "Neutral", value: "#18181b" },
+];
+```
+
+## Branding
+
+Beyond colors, you can customize branding elements:
+
+### Brand Title
+
+Set a custom title that appears in the modal:
+
+```tsx
+<DepositModal
+  branding={{
+    title: "MyApp Deposit",
+  }}
+/>
+```
+
+### Logo URL
+
+Display your application's logo:
+
+```tsx
+<DepositModal
+  branding={{
+    title: "MyApp",
+    logoUrl: "https://myapp.com/logo.png",
+  }}
+/>
+```
+
+<Note>
+  The logo appears when `uiConfig.showLogo` is enabled (see UI Configuration section).
+</Note>
+
+## UI Configuration
+
+The `uiConfig` prop controls which UI elements are visible and how they behave.
+
+### Show Logo
+
+Display or hide the logo from `branding.logoUrl`:
+
+```tsx
+<DepositModal
+  branding={{
+    logoUrl: "https://myapp.com/logo.png",
+  }}
+  uiConfig={{
+    showLogo: true,
+  }}
+/>
+```
+
+### Show Stepper
+
+Display a step-by-step progress indicator:
+
+```tsx
+<DepositModal
+  uiConfig={{
+    showStepper: true,
+  }}
+/>
+```
+
+<Info>
+  The stepper helps users understand where they are in the deposit process, improving UX for first-time users.
+</Info>
+
+### Balance Display
+
+Show the user's current balance with a custom title:
+
+```tsx
+<DepositModal
+  uiConfig={{
+    balance: {
+      title: "Nexus Balance",
+      amount: "$322.64", // Optional: pre-fill amount
+    },
+  }}
+/>
+```
+
+From `app/page.tsx:124-125`:
+
+```typescript
+const [balanceTitle, setBalanceTitle] = useState("Nexus balance");
+const [balanceAmount, setBalanceAmount] = useState("");
+```
+
+### Deposit Limits
+
+Set minimum and maximum deposit amounts in USD:
+
+```tsx
+<DepositModal
+  uiConfig={{
+    maxDepositUsd: 1000,
+    minDepositUsd: 10,
+  }}
+/>
+```
+
+<Warning>
+  **Deposit limits are only available for `DepositModal`**, not `WithdrawModal`.
+</Warning>
+
+From `app/page.tsx:126-129`:
+
+```typescript
+const [maxDepositUsd, setMaxDepositUsd] = useState<number | undefined>(100);
+const [minDepositUsd, setMinDepositUsd] = useState<number | undefined>(
+  undefined,
+);
+```
+
+## Complete Example
+
+Here's a fully customized deposit modal combining all theming options:
+
+```tsx
+import { DepositModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+
+function App() {
+  return (
+    <DepositModal
+      isOpen={true}
+      onClose={() => setIsOpen(false)}
+      targetChain={8453}
+      targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      recipient="0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"
+      
+      // Theme customization
+      theme={{
+        mode: "dark",
+        radius: "lg",
+        fontColor: "#f5f5f5",
+        iconColor: "#6e56cf",
+        ctaColor: "#0090ff",
+        ctaHoverColor: "#0077cc",
+        borderColor: "#3f3f46",
+        backgroundColor: "#18181b",
+      }}
+      
+      // Branding
+      branding={{
+        title: "MyApp Deposit",
+        logoUrl: "https://myapp.com/logo.png",
+      }}
+      
+      // UI Configuration
+      uiConfig={{
+        showLogo: true,
+        showStepper: true,
+        balance: {
+          title: "Your Balance",
+          amount: "$1,234.56",
+        },
+        maxDepositUsd: 5000,
+        minDepositUsd: 25,
+      }}
+      
+      onDepositComplete={(data) => console.log("Complete", data)}
+    />
+  );
+}
+```
+
+## Withdraw Modal Theming
+
+The `WithdrawModal` supports the same theming options, except deposit limits:
+
+```tsx
+<WithdrawModal
+  safeAddress="0x1234..."
+  sourceChain={8453}
+  sourceToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+  targetChain={1}
+  targetToken="0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+  
+  theme={{
+    mode: "light",
+    radius: "md",
+    ctaColor: "#30a46c",
+  }}
+  
+  branding={{
+    title: "Withdraw Funds",
+    logoUrl: "https://myapp.com/logo.png",
+  }}
+  
+  uiConfig={{
+    showLogo: true,
+    showStepper: false,
+    balance: {
+      title: "Safe Balance",
+    },
+  }}
+  
+  onWithdrawComplete={(data) => console.log("Complete", data)}
+/>
+```
+
+## Accessibility Considerations
+
+<AccordionGroup>
+  <Accordion title="Color Contrast">
+    Ensure sufficient contrast between text and background colors:
+    - **Normal text**: Minimum 4.5:1 contrast ratio
+    - **Large text**: Minimum 3:1 contrast ratio
+    - **Interactive elements**: Minimum 3:1 contrast ratio
+    
+    Test your theme with tools like [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/).
+  </Accordion>
+  
+  <Accordion title="Color Blindness">
+    Don't rely solely on color to convey information:
+    - Use icons in addition to color
+    - Provide text labels for status states
+    - Ensure `ctaColor` and `ctaHoverColor` have sufficient contrast
+  </Accordion>
+  
+  <Accordion title="Focus Indicators">
+    The widget includes built-in focus indicators, but ensure they remain visible with custom colors:
+    - Test keyboard navigation
+    - Verify focus outlines are visible against `backgroundColor`
+    - Check that `borderColor` doesn't hide focus states
+  </Accordion>
+  
+  <Accordion title="Dark Mode Contrast">
+    Dark mode requires careful attention to contrast:
+    - Use lighter `fontColor` values (#d4d4d8 or lighter)
+    - Ensure `backgroundColor` is dark enough (#18181b or darker)
+    - Test `ctaColor` against dark backgrounds
+  </Accordion>
+</AccordionGroup>
+
+## Responsive Theming
+
+The widget is responsive by default, but consider these theming tips for different screen sizes:
+
+<Steps>
+  <Step title="Mobile Optimization">
+    - Use larger `radius` values ("lg") for touch-friendly interfaces
+    - Ensure `ctaColor` buttons have sufficient tap target size
+    - Test `fontColor` readability on smaller screens
+  </Step>
+  
+  <Step title="Desktop Experience">
+    - Consider subtle `ctaHoverColor` transitions
+    - Use `borderColor` to create visual hierarchy
+    - Ensure `showStepper` doesn't crowd the interface
+  </Step>
+  
+  <Step title="Inline vs Modal">
+    The widget supports both inline and modal modes:
+    
+    ```tsx
+    <DepositModal inline={true} />
+    ```
+    
+    Inline mode may need adjusted `backgroundColor` to blend with your page.
+  </Step>
+</Steps>
+
+## Testing Your Theme
+
+Use the interactive demo to test your theme configuration:
+
+1. Visit the [live demo](http://localhost:3000)
+2. Adjust theme settings in the Appearance section
+3. Preview changes in real-time
+4. Copy the generated code from "View Code"
+
+<Tip>
+  The demo includes a "View Code" button that generates the exact configuration you need based on your visual selections.
+</Tip>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="sitemap" href="/technical/architecture">
+    Understand the system architecture
+  </Card>
+  <Card title="Session Signing" icon="key" href="/technical/session-signing">
+    Learn about session key management
+  </Card>
+</CardGroup>

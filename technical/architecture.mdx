@@ -1,0 +1,265 @@
+---
+title: Architecture
+description: Understanding the deposit and withdraw system architecture
+---
+
+The Rhinestone Deposit Widget operates through a multi-layer architecture that coordinates client-side interactions, backend validation, deposit processing, and cross-chain orchestration. This page explains how these components work together to enable seamless deposits and withdrawals.
+
+## System Overview
+
+The architecture consists of four main layers:
+
+<CardGroup cols={2}>
+  <Card title="Client Layer" icon="browser">
+    The deposit modal or host application that users interact with
+  </Card>
+  <Card title="Backend Layer" icon="server">
+    Validates transfers and manages webhook events from the processor
+  </Card>
+  <Card title="Processor Layer" icon="gears">
+    Handles deposit deduplication, session management, and bridge intents
+  </Card>
+  <Card title="Orchestrator Layer" icon="network-wired">
+    Routes swaps, bridges, and settlements across chains
+  </Card>
+</CardGroup>
+
+## Architecture Diagram
+
+The following diagram shows the complete end-to-end flow from user deposit to completion:
+
+```mermaid
+flowchart TB
+  subgraph Client["Client (deposit-modal / host app)"]
+    A1["User connects EOA or host app passes owner address"]
+    A2["Create/load local browser session owner key"]
+    A3["POST /setup-account to backend"]
+    A4{"needsRegistration?"}
+    A5["Sign EIP-712 session typed data"]
+    A6["POST /register to backend"]
+    A7["User transfer to smart account"]
+    A8["POST /process/:address with deposit txHash"]
+    A9["Poll GET /status/:address?txHash=..."]
+    A10{"Terminal event received?"}
+    A11["bridge-complete => success"]
+    A12["bridge-failed or error => fail state"]
+    A13["No terminal event for 10m => timeout UI"]
+  end
+
+  subgraph Backend["deposit-widget-backend"]
+    B1["Validate transfer (native ETH direct or Safe execTransaction)"]
+    B2["Dedupe key: deposit-processed:<chainId>:<txHash>"]
+    B3["Proxy /process to deposit-service-processor"]
+    B4["Receive processor webhook at POST /notify"]
+    B5["Store webhook payload in Redis (tx + last)"]
+    B6["Update dedupe state: submitted / processed / failed"]
+  end
+
+  subgraph Processor["deposit-service-processor"]
+    C1["Dedupe key: deposit-dedupe:<chainId>:<txHash>"]
+    C2{"sameChain && sameToken?"}
+    C3["Emit deposit-received + bridge-complete (short-circuit)"]
+    C4["Emit deposit-received"]
+    C5["Enable source/target sessions when needed"]
+    C6["Build + submit intent with Rhinestone SDK"]
+    C7["waitForExecution => bridge-complete"]
+    C8["Retry up to 10 attempts with 1.2^n backoff"]
+    C9["Emit bridge-failed (DEP-1/2/3) or error"]
+  end
+
+  subgraph Orchestrator["Rhinestone Orchestrator"]
+    D1["Route swaps + bridge + settlement"]
+    D2["Return execution/claim/fill tx hashes"]
+  end
+
+  A3 --> B1
+  A4 -- yes --> A5 --> A6
+  A4 -- no --> A7
+  A6 --> A7
+  A7 --> A8
+  A8 --> B1
+  B1 --> B2 --> B3 --> C1 --> C2
+  C2 -- yes --> C3 --> B4
+  C2 -- no --> C4 --> C5 --> C6 --> D1 --> D2 --> C7 --> B4
+  C6 --> C8
+  C8 --> C6
+  C8 --> C9 --> B4
+  B4 --> B5 --> B6
+  B5 --> A9 --> A10
+  A10 -- bridge-complete --> A11
+  A10 -- bridge-failed or error --> A12
+  A10 -- no event yet --> A13
+```
+
+## End-to-End Sequence
+
+After a user initiates a transfer, the system follows this sequence:
+
+<Steps>
+  <Step title="Account + Session Setup">
+    The client calls `/setup-account` to check if the smart account exists. If registration is needed, the user signs EIP-712 session typed data and the client calls `/register` to create the account on-chain.
+  </Step>
+  
+  <Step title="Deposit Submission">
+    After the user completes their transfer, the client calls `/process/:address` with the following parameters:
+    - `chainId`: Source chain ID
+    - `token`: Token address
+    - `amount`: Transfer amount
+    - `txHash`: Transaction hash
+    - `sender`: Sender address
+  </Step>
+  
+  <Step title="Backend Validation + Deduplication">
+    The backend validates native ETH transfers via RPC, including Safe forwarding paths. It acquires a dedupe lock using the key `deposit-processed:<chainId>:<txHash>` and forwards the request to the processor.
+  </Step>
+  
+  <Step title="Processor Execution">
+    The processor applies its own deduplication using `deposit-dedupe:<chainId>:<txHash>`, emits a `deposit-received` event, and optionally enables sessions on the source and target chains. It then submits a bridging intent through the Rhinestone SDK.
+  </Step>
+  
+  <Step title="Webhook + Status Polling">
+    The processor emits events to the backend's `/notify` endpoint. The backend stores them in Redis, and the modal polls `/status` by `txHash` until it receives a terminal event (`bridge-complete`, `bridge-failed`, or `error`).
+  </Step>
+</Steps>
+
+## Client Layer
+
+The client layer is where users interact with the deposit widget. Key responsibilities include:
+
+- **Session Key Management**: Creating or loading a local browser-based session owner key
+- **Account Registration**: Signing EIP-712 typed data to authorize session keys
+- **Transfer Initiation**: Prompting users to send funds to their smart account
+- **Status Polling**: Continuously checking for deposit status updates
+
+<Note>
+  The client uses exponential backoff for polling, increasing the interval up to 30 seconds to reduce server load.
+</Note>
+
+## Backend Layer
+
+The `deposit-widget-backend` acts as a validation and webhook proxy:
+
+### Transfer Validation
+
+The backend validates deposits in two ways:
+
+1. **Direct ETH Transfers**: Validates native ETH sent directly to the smart account
+2. **Safe execTransaction**: Validates ETH sent through Safe multisig contract calls
+
+### Deduplication Strategy
+
+To prevent double-processing, the backend uses Redis keys:
+
+```typescript
+deposit-processed:<chainId>:<txHash>
+```
+
+State transitions:
+```
+processing → submitted → processed/failed
+```
+
+<Warning>
+  Failed states use a short retry TTL, allowing the same transaction to be retried if the initial processing fails.
+</Warning>
+
+### Webhook Storage
+
+The backend receives webhooks from the processor at `POST /notify` and stores them in Redis with two keys:
+
+- Transaction-specific: Stores event for a specific deposit
+- Latest event: Stores the most recent event for quick access
+
+## Processor Layer
+
+The `deposit-service-processor` handles the core bridging logic:
+
+### Same-Chain Short Circuit
+
+<Tip>
+  When the source and target chains match (`sameChain && sameToken`), the processor immediately emits `deposit-received` followed by `bridge-complete` without launching a bridge intent.
+</Tip>
+
+### Session Management
+
+The processor enables sessions on both source and target chains when needed:
+
+```typescript
+app/page.tsx:207-224
+```
+
+- **Auto Mode**: Uses modal defaults to determine which chains need sessions
+- **Custom Mode**: Only enables sessions for explicitly specified `sessionChainIds`
+
+### Retry Logic
+
+Bridge submission and session enablement steps retry up to **10 attempts** with exponential backoff:
+
+```
+backoff = 1.2^attempt
+```
+
+If all retries fail, the processor emits a `bridge-failed` or `error` event.
+
+### Error Codes
+
+<AccordionGroup>
+  <Accordion title="DEP-1: Insufficient Route Value">
+    The bridge route does not have sufficient value to complete the transfer. This typically means the deposit amount is too low to cover bridge fees.
+  </Accordion>
+  
+  <Accordion title="DEP-2: Session/Bridge Failure">
+    Session enablement or bridge intent submission failed after all retries.
+  </Accordion>
+  
+  <Accordion title="DEP-3: Missing Session Details">
+    Required session information is missing or invalid.
+  </Accordion>
+  
+  <Accordion title="error: Unknown Exception">
+    An unexpected error occurred during processing.
+  </Accordion>
+</AccordionGroup>
+
+## Orchestrator Layer
+
+The Rhinestone Orchestrator handles:
+
+- **Swap Routing**: Finds optimal swap paths when token conversion is needed
+- **Bridge Selection**: Chooses the best bridge for cross-chain transfers
+- **Settlement**: Executes the final settlement on the target chain
+
+The orchestrator returns execution, claim, and fill transaction hashes that the processor uses to track completion.
+
+## Failure Handling
+
+### Modal Timeout Behavior
+
+If the modal doesn't receive a terminal event within **10 minutes**, it enters a timeout state and displays a support message to the user.
+
+```typescript
+app/docs/architecture/page.tsx:133-137
+```
+
+### Status Polling Strategy
+
+The modal uses exponential backoff for polling:
+
+- Initial interval: Fast polling for immediate feedback
+- Maximum interval: 30 seconds to reduce server load
+- Timeout: 10 minutes before showing timeout UI
+
+<Info>
+  Polling continues even after retries to ensure the user sees the final state if processing eventually succeeds.
+</Info>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Session Signing" icon="key" href="/technical/session-signing">
+    Learn how session keys enable gasless transactions
+  </Card>
+  <Card title="Theming" icon="palette" href="/technical/theming">
+    Customize the modal's appearance to match your brand
+  </Card>
+</CardGroup>

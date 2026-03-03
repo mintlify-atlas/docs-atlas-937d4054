@@ -1,0 +1,561 @@
+---
+title: WithdrawModal
+description: Complete API reference for the WithdrawModal component
+---
+
+The `WithdrawModal` component enables users to withdraw funds from Safe wallets to destination addresses across different chains. It handles Safe transaction signing and multi-chain withdrawals seamlessly.
+
+## Import
+
+```tsx
+import { WithdrawModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+```
+
+## Basic Usage
+
+```tsx
+import { useState } from "react";
+import { WithdrawModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+
+function App() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <WithdrawModal
+      isOpen={isOpen}
+      onClose={() => setIsOpen(false)}
+      safeAddress="0x1234567890123456789012345678901234567890"
+      sourceChain={8453}
+      sourceToken="0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+      targetChain={8453}
+      targetToken="0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+      recipient="0x0197d7FaFCA118Bc91f6854B9A2ceea94E676585"
+      forceRegister={true}
+      onWithdrawComplete={(data) => console.log("Withdrawal complete", data)}
+    />
+  );
+}
+```
+
+## Props
+
+### Core Configuration
+
+<ParamField path="isOpen" type="boolean" required>
+  Controls whether the modal is visible. Set to `true` to display the modal.
+</ParamField>
+
+<ParamField path="onClose" type="() => void" required>
+  Callback function invoked when the user closes the modal. You should update your state to set `isOpen` to `false`.
+</ParamField>
+
+<ParamField path="safeAddress" type="Address" required>
+  The Safe wallet address containing the funds to withdraw. Must be a valid Ethereum address.
+  
+  ```tsx
+  <WithdrawModal
+    safeAddress="0x1234567890123456789012345678901234567890"
+    // ... other props
+  />
+  ```
+  
+  <Warning>
+    The Safe address must be valid and checksummed. Invalid addresses will prevent the modal from functioning.
+  </Warning>
+</ParamField>
+
+### Source Configuration
+
+<ParamField path="sourceChain" type="number" required>
+  The chain ID where the Safe wallet exists. Examples: `8453` (Base), `1` (Ethereum), `42161` (Arbitrum).
+</ParamField>
+
+<ParamField path="sourceToken" type="Address" required>
+  The token contract address in the Safe wallet to withdraw. Use `NATIVE_TOKEN_ADDRESS` from `@rhinestone/deposit-modal/constants` for native tokens (ETH).
+  
+  ```tsx
+  import { NATIVE_TOKEN_ADDRESS } from "@rhinestone/deposit-modal/constants";
+  
+  // For USDC on Base
+  sourceToken="0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+  
+  // For native ETH
+  sourceToken={NATIVE_TOKEN_ADDRESS}
+  ```
+</ParamField>
+
+### Destination Configuration
+
+<ParamField path="targetChain" type="number" required>
+  The chain ID where withdrawn funds will be sent. Can be the same as or different from the source chain.
+</ParamField>
+
+<ParamField path="targetToken" type="Address" required>
+  The token contract address to receive on the target chain.
+  
+  <Info>
+    For cross-chain withdrawals, the SDK automatically handles token bridging and conversion between the source and target tokens.
+  </Info>
+</ParamField>
+
+<ParamField path="recipient" type="Address">
+  The address that will receive the withdrawn funds on the destination chain. If not provided, funds are sent to the connected wallet address.
+  
+  ```tsx
+  <WithdrawModal
+    recipient="0x0197d7FaFCA118Bc91f6854B9A2ceea94E676585"
+    // ... other props
+  />
+  ```
+</ParamField>
+
+<ParamField path="forceRegister" type="boolean" default="false">
+  Forces user registration during the withdrawal flow. Set to `true` to ensure users complete the registration process.
+</ParamField>
+
+### Wallet & Signing Configuration
+
+<ParamField path="dappAddress" type="Address">
+  The embedded wallet address for identity-only flows. When provided, enables signing through the embedded wallet.
+  
+  ```tsx
+  // Use with embedded wallets like Privy
+  const embeddedWalletAddress = "0x...";
+  
+  <WithdrawModal
+    dappAddress={embeddedWalletAddress}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+<ParamField path="reownAppId" type="string">
+  Your Reown (formerly WalletConnect) project ID. Used for wallet connection when not using embedded wallets.
+  
+  <Note>
+    Either provide `reownAppId` for WalletConnect flow or use `onSignTransaction` with an embedded wallet. Don't use both.
+  </Note>
+</ParamField>
+
+<ParamField path="onSignTransaction" type="(request: SafeTransactionRequest) => Promise<{ signature: Hex }>">
+  Custom transaction signing function for embedded wallets. Required when using embedded wallet flows (e.g., Privy).
+  
+  ```tsx
+  import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+  import type { Hex } from "viem";
+  
+  const handleSignTransaction = async (
+    request: SafeTransactionRequest
+  ): Promise<{ signature: Hex }> => {
+    // Sign the Safe transaction hash
+    const signature = await signSafeTxHash(request.safeTxHash);
+    return { signature };
+  };
+  
+  <WithdrawModal
+    onSignTransaction={handleSignTransaction}
+    // ... other props
+  />
+  ```
+  
+  <Expandable title="SafeTransactionRequest type">
+    The `SafeTransactionRequest` object contains:
+    
+    ```tsx
+    interface SafeTransactionRequest {
+      chainId: number;        // Chain where the Safe exists
+      safeTxHash: Hex;        // Hash to sign for Safe execution
+      // ... additional Safe transaction details
+    }
+    ```
+  </Expandable>
+</ParamField>
+
+<ParamField path="onRequestConnect" type="() => void | Promise<void>">
+  Callback invoked when the user needs to connect a wallet. Use this to trigger your application's wallet connection flow.
+  
+  ```tsx
+  // With Privy
+  <WithdrawModal
+    onRequestConnect={() => login()}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+<ParamField path="connectButtonLabel" type="string" default="Connect Wallet">
+  Custom label for the wallet connection button.
+</ParamField>
+
+### Amount Configuration
+
+<ParamField path="defaultAmount" type="string">
+  Pre-filled withdrawal amount. The user can still modify this value.
+  
+  ```tsx
+  <WithdrawModal
+    defaultAmount="100"
+    // ... other props
+  />
+  ```
+</ParamField>
+
+### Transaction Settings
+
+<ParamField path="waitForFinalTx" type="boolean" default="true">
+  Controls transaction confirmation behavior:
+  - `true`: Waits for the final transaction to be confirmed on-chain
+  - `false`: Completes when the solver delivers a pre-confirmation (faster)
+  
+  <Tip>
+    Set to `false` for faster user experience. The transaction will still complete successfully, but users won't wait for final chain confirmation.
+  </Tip>
+</ParamField>
+
+<ParamField path="sessionChainIds" type="number[]">
+  Array of chain IDs for session signing. When provided, the modal will request session keys for these chains plus the target chain.
+  
+  ```tsx
+  <WithdrawModal
+    sessionChainIds={[8453, 42161, 10]}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+<ParamField path="rhinestoneApiKey" type="string">
+  Your Rhinestone API key for enhanced features and rate limits.
+</ParamField>
+
+### Theme Customization
+
+<ParamField path="theme" type="object">
+  Customize the visual appearance of the modal. See the DepositModal reference for complete theme documentation.
+  
+  ```tsx
+  <WithdrawModal
+    theme={{
+      mode: "dark",
+      radius: "lg",
+      ctaColor: "#0090ff",
+      fontColor: "#ffffff",
+      iconColor: "#888888",
+      ctaHoverColor: "#0070cc",
+      borderColor: "#333333",
+      backgroundColor: "#000000"
+    }}
+    // ... other props
+  />
+  ```
+  
+  #### Theme Properties
+  
+  <Expandable title="Theme object properties">
+    <ParamField path="theme.mode" type="'light' | 'dark'" default="light">
+      Color scheme for the modal interface.
+    </ParamField>
+    
+    <ParamField path="theme.radius" type="'sm' | 'md' | 'lg'" default="md">
+      Border radius size for UI elements:
+      - `sm`: 0-4px
+      - `md`: 5-10px
+      - `lg`: 11px+
+    </ParamField>
+    
+    <ParamField path="theme.fontColor" type="string">
+      Custom text color (hex format). Leave undefined for automatic color based on mode.
+    </ParamField>
+    
+    <ParamField path="theme.iconColor" type="string">
+      Custom icon color (hex format). Leave undefined for automatic color based on mode.
+    </ParamField>
+    
+    <ParamField path="theme.ctaColor" type="string">
+      Primary button and accent color (hex format).
+    </ParamField>
+    
+    <ParamField path="theme.ctaHoverColor" type="string">
+      Hover state color for primary buttons (hex format).
+    </ParamField>
+    
+    <ParamField path="theme.borderColor" type="string">
+      Border color for UI elements (hex format).
+    </ParamField>
+    
+    <ParamField path="theme.backgroundColor" type="string">
+      Background color for the modal (hex format).
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Branding
+
+<ParamField path="branding" type="object">
+  Customize branding elements displayed in the modal.
+  
+  ```tsx
+  <WithdrawModal
+    branding={{
+      title: "Withdraw",
+      logoUrl: "https://example.com/logo.png"
+    }}
+    // ... other props
+  />
+  ```
+  
+  #### Branding Properties
+  
+  <Expandable title="Branding object properties">
+    <ParamField path="branding.title" type="string">
+      Application name displayed in the modal header.
+    </ParamField>
+    
+    <ParamField path="branding.logoUrl" type="string">
+      URL to your application's logo image.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### UI Configuration
+
+<ParamField path="uiConfig" type="object">
+  Configure additional UI elements and behavior.
+  
+  ```tsx
+  <WithdrawModal
+    uiConfig={{
+      showLogo: true,
+      showStepper: true,
+      balance: {
+        title: "Safe Balance",
+        amount: "$1,234.56"
+      }
+    }}
+    // ... other props
+  />
+  ```
+  
+  #### UI Config Properties
+  
+  <Expandable title="UI Config object properties">
+    <ParamField path="uiConfig.showLogo" type="boolean" default="false">
+      Display your branding logo in the modal.
+    </ParamField>
+    
+    <ParamField path="uiConfig.showStepper" type="boolean" default="false">
+      Show step indicator during the withdrawal flow.
+    </ParamField>
+    
+    <ParamField path="uiConfig.balance" type="object">
+      Display a balance section in the modal.
+      
+      ```tsx
+      balance: {
+        title: "Safe Balance",
+        amount: "$1,234.56"  // Optional
+      }
+      ```
+      
+      <ParamField path="uiConfig.balance.title" type="string" required>
+        Label for the balance section.
+      </ParamField>
+      
+      <ParamField path="uiConfig.balance.amount" type="string">
+        Balance amount to display. Can include currency symbols.
+      </ParamField>
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Display Mode
+
+<ParamField path="inline" type="boolean" default="false">
+  Render the modal inline instead of as an overlay. Useful for embedding the withdrawal flow directly in your page.
+  
+  ```tsx
+  <div style={{ width: 420 }}>
+    <WithdrawModal
+      inline={true}
+      // ... other props
+    />
+  </div>
+  ```
+</ParamField>
+
+### Event Callbacks
+
+<ParamField path="onWithdrawComplete" type="(data: unknown) => void">
+  Called when the withdrawal transaction completes successfully.
+  
+  ```tsx
+  <WithdrawModal
+    onWithdrawComplete={(data) => {
+      console.log("Withdrawal successful!", data);
+      // Update your UI, show confirmation, etc.
+    }}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+<ParamField path="onError" type="(error: unknown) => void">
+  Called when an error occurs during the withdrawal flow.
+  
+  ```tsx
+  <WithdrawModal
+    onError={(error) => {
+      console.error("Withdrawal failed:", error);
+      // Show error message to user
+    }}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+## Complete Example with Privy
+
+Here's a full example from the demo application showing how to integrate WithdrawModal with Privy embedded wallets:
+
+```tsx
+import { useState, useRef, useCallback } from "react";
+import { WithdrawModal } from "@rhinestone/deposit-modal/reown";
+import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+import { useWallets, getEmbeddedConnectedWallet } from "@privy-io/react-auth";
+import { hexToBytes, toHex, type Address, type Hex } from "viem";
+import "@rhinestone/deposit-modal/styles.css";
+
+function WithdrawExample() {
+  const [isOpen, setIsOpen] = useState(false);
+  const { wallets } = useWallets();
+  
+  const handleSignTransaction = useCallback(
+    async (request: SafeTransactionRequest): Promise<{ signature: Hex }> => {
+      const embeddedWallet = getEmbeddedConnectedWallet(wallets);
+      if (!embeddedWallet) {
+        throw new Error("No embedded wallet found");
+      }
+
+      await embeddedWallet.switchChain(request.chainId);
+      const provider = await embeddedWallet.getEthereumProvider();
+
+      // Sign the Safe transaction hash
+      const rawSignature = (await provider.request({
+        method: "personal_sign",
+        params: [request.safeTxHash, embeddedWallet.address],
+      })) as Hex;
+
+      // Adjust v by +4 for Safe's eth_sign verification
+      const sigBytes = hexToBytes(rawSignature);
+      sigBytes[64] += 4;
+      const signature = toHex(sigBytes);
+
+      return { signature };
+    },
+    [wallets]
+  );
+
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>
+        Withdraw Funds
+      </button>
+
+      <WithdrawModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        safeAddress="0x1234567890123456789012345678901234567890" as Address}
+        sourceChain={8453}
+        sourceToken={"0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" as Address}
+        targetChain={8453}
+        targetToken={"0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" as Address}
+        recipient={"0x0197d7FaFCA118Bc91f6854B9A2ceea94E676585" as Address}
+        defaultAmount="100"
+        forceRegister={true}
+        onSignTransaction={handleSignTransaction}
+        sessionChainIds={[8453, 42161, 10]}
+        waitForFinalTx={false}
+        theme={{
+          mode: "light",
+          radius: "lg",
+        }}
+        branding={{
+          title: "Withdraw",
+        }}
+        uiConfig={{
+          showStepper: true,
+          balance: {
+            title: "Safe Balance",
+          },
+        }}
+        onWithdrawComplete={(data) => {
+          console.log("Withdrawal complete!", data);
+          setIsOpen(false);
+        }}
+        onError={(error) => {
+          console.error("Withdrawal error:", error);
+        }}
+      />
+    </>
+  );
+}
+```
+
+## Safe Transaction Signing
+
+When using embedded wallets with Safe, you need to properly sign the Safe transaction hash. The signature must be adjusted for Safe's verification:
+
+```tsx
+import { hexToBytes, toHex, type Hex } from "viem";
+
+async function signSafeTxHash(
+  safeTxHash: Hex,
+  signer: string,
+  provider: any
+): Promise<Hex> {
+  // Sign with personal_sign
+  const rawSignature = await provider.request({
+    method: "personal_sign",
+    params: [safeTxHash, signer],
+  }) as Hex;
+
+  // Adjust v by +4 for Safe's eth_sign verification path
+  // Safe checks v > 30 and verifies via:
+  // keccak256("\x19Ethereum Signed Message:\n32" + hash)
+  const sigBytes = hexToBytes(rawSignature);
+  sigBytes[64] += 4;
+  
+  return toHex(sigBytes);
+}
+```
+
+<Info>
+  The v adjustment (+4) is required because Safe uses a specific signature verification path that expects v values greater than 30 for EIP-191 signed messages.
+</Info>
+
+## Best Practices
+
+<Warning>
+  **Validate Safe address**: Always ensure the `safeAddress` is valid and checksummed before passing it to the modal. Invalid addresses will cause the component to fail.
+</Warning>
+
+<Tip>
+  **Choose the right signing method**: 
+  - Use `reownAppId` for standard WalletConnect flows
+  - Use `onSignTransaction` for embedded wallet integrations (Privy, etc.)
+  - Don't mix both approaches
+</Tip>
+
+<Tip>
+  **Handle signature adjustments**: When using `personal_sign` with Safe wallets, remember to adjust the v value by +4. The example above shows the correct implementation.
+</Tip>
+
+<Info>
+  **Cross-chain withdrawals**: The SDK automatically handles token bridging when source and target chains differ. Ensure both tokens are supported on their respective chains.
+</Info>
+
+## Related Components
+
+- [DepositModal](/reference/deposit-modal) - Deposit funds to your application
+- [Troubleshooting](/reference/troubleshooting) - Common issues and solutions

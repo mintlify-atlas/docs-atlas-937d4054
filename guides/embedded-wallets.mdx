@@ -1,0 +1,729 @@
+---
+title: 'Embedded Wallets Integration'
+description: 'Learn how to integrate embedded wallets using Privy for seamless deposit and withdraw flows'
+---
+
+The Rhinestone Deposit Widget supports embedded wallet integration, enabling seamless user experiences without requiring users to connect external wallets. This guide shows you how to integrate Privy for embedded wallet functionality.
+
+## Why Embedded Wallets?
+
+Embedded wallets provide several advantages:
+
+<CardGroup cols={2}>
+  <Card title="Seamless UX" icon="sparkles">
+    Users don't need to install MetaMask or manage seed phrases
+  </Card>
+  <Card title="Faster Onboarding" icon="rocket">
+    New users can start immediately with email or social login
+  </Card>
+  <Card title="No QR Codes" icon="mobile">
+    Skip the WalletConnect QR code flow for a smoother experience
+  </Card>
+  <Card title="Mobile-First" icon="mobile-screen">
+    Better experience on mobile devices
+  </Card>
+</CardGroup>
+
+<Info>
+The demo uses Privy for embedded wallet functionality, but you can adapt this guide for other embedded wallet providers.
+</Info>
+
+## How It Works
+
+When you provide a `dappAddress` prop to the modal, it enables "identity-only" mode:
+
+1. The modal uses the embedded wallet address for all transactions
+2. Users don't need to scan QR codes or connect external wallets
+3. Signing happens directly through the embedded wallet provider
+
+```tsx
+<DepositModal
+  dappAddress={embeddedWalletAddress} // Enables identity-only flow
+  // ... other props
+/>
+```
+
+## Installation
+
+First, install Privy's React SDK:
+
+```bash
+npm install @privy-io/react-auth
+```
+
+<Note>
+Get your Privy App ID from the [Privy Dashboard](https://dashboard.privy.io/)
+</Note>
+
+## Provider Setup
+
+Wrap your application with the Privy provider. Here's how the demo implements it:
+
+```tsx app/providers.tsx
+"use client";
+
+import {
+  PrivyProvider,
+  usePrivy,
+  useWallets,
+  getEmbeddedConnectedWallet,
+} from "@privy-io/react-auth";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { Address } from "viem";
+
+type EmbeddedModeContextValue = {
+  isEmbedded: boolean;
+  embeddedAddress: Address | null;
+  privyAvailable: boolean;
+  requestLogin: () => void;
+};
+
+const EmbeddedModeContext = createContext<EmbeddedModeContextValue>({
+  isEmbedded: false,
+  embeddedAddress: null,
+  privyAvailable: false,
+  requestLogin: () => {},
+});
+
+export function useEmbeddedMode() {
+  return useContext(EmbeddedModeContext);
+}
+
+function PrivyLoginBridge({
+  children,
+  loginRef,
+  onEmbeddedStateChange,
+}: {
+  children: ReactNode;
+  loginRef: React.RefObject<(() => void) | null>;
+  onEmbeddedStateChange: (state: {
+    isEmbedded: boolean;
+    embeddedAddress: Address | null;
+  }) => void;
+}) {
+  const { login } = usePrivy();
+  const { wallets } = useWallets();
+
+  useEffect(() => {
+    loginRef.current = login;
+  }, [login, loginRef]);
+
+  useEffect(() => {
+    const embeddedWallet = getEmbeddedConnectedWallet(wallets);
+    onEmbeddedStateChange({
+      isEmbedded: Boolean(embeddedWallet),
+      embeddedAddress:
+        (embeddedWallet?.address as Address | undefined) ?? null,
+    });
+  }, [wallets, onEmbeddedStateChange]);
+
+  return <>{children}</>;
+}
+
+export function Providers({ children }: { children: ReactNode }) {
+  const [embeddedState, setEmbeddedState] = useState<{
+    isEmbedded: boolean;
+    embeddedAddress: Address | null;
+  }>({
+    isEmbedded: false,
+    embeddedAddress: null,
+  });
+  const loginRef = useRef<(() => void) | null>(null);
+
+  const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+
+  const handleEmbeddedStateChange = useCallback(
+    (next: { isEmbedded: boolean; embeddedAddress: Address | null }) => {
+      setEmbeddedState((prev) => {
+        if (
+          prev.isEmbedded === next.isEmbedded &&
+          prev.embeddedAddress === next.embeddedAddress
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const contextValue = useMemo(
+    () => ({
+      isEmbedded: embeddedState.isEmbedded,
+      embeddedAddress: embeddedState.embeddedAddress,
+      privyAvailable: !!privyAppId,
+      requestLogin: () => loginRef.current?.(),
+    }),
+    [embeddedState, privyAppId]
+  );
+
+  const inner = (
+    <EmbeddedModeContext.Provider value={contextValue}>
+      {children}
+    </EmbeddedModeContext.Provider>
+  );
+
+  if (!privyAppId) {
+    return inner; // No Privy, use standard flow
+  }
+
+  return (
+    <PrivyProvider
+      appId={privyAppId}
+      config={{
+        embeddedWallets: {
+          ethereum: {
+            createOnLogin: "users-without-wallets",
+          },
+          showWalletUIs: false,
+        },
+      }}
+    >
+      <PrivyLoginBridge
+        loginRef={loginRef}
+        onEmbeddedStateChange={handleEmbeddedStateChange}
+      >
+        {inner}
+      </PrivyLoginBridge>
+    </PrivyProvider>
+  );
+}
+```
+
+<Accordion title="Key Configuration Options">
+  - **createOnLogin**: `"users-without-wallets"` - Automatically creates an embedded wallet for new users
+  - **showWalletUIs**: `false` - Hides Privy's default wallet UI (you control the UX)
+</Accordion>
+
+## Environment Variables
+
+Add your Privy configuration to `.env.local`:
+
+```bash .env.local
+NEXT_PUBLIC_PRIVY_APP_ID="your-privy-app-id"
+NEXT_PUBLIC_REOWN_PROJECT_ID="your-reown-project-id" # Optional fallback
+```
+
+## Deposit Flow Integration
+
+Integrate embedded wallets with the deposit flow:
+
+```tsx
+import { DepositModal } from "@rhinestone/deposit-modal/reown";
+import { useEmbeddedMode } from "./providers";
+
+export function DepositWidget() {
+  const [isOpen, setIsOpen] = useState(false);
+  const { isEmbedded, embeddedAddress, requestLogin } = useEmbeddedMode();
+
+  return (
+    <DepositModal
+      isOpen={isOpen}
+      onClose={() => setIsOpen(false)}
+      dappAddress={embeddedAddress ?? undefined}
+      reownAppId={process.env.NEXT_PUBLIC_REOWN_PROJECT_ID}
+      onRequestConnect={requestLogin}
+      connectButtonLabel="Connect Wallet"
+      targetChain={8453}
+      targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      recipient={embeddedAddress ?? undefined}
+      onDepositComplete={(data) => {
+        console.log("Complete:", data);
+        setIsOpen(false);
+      }}
+    />
+  );
+}
+```
+
+<Steps>
+  <Step title="Pass dappAddress">
+    Provide the embedded wallet address to enable identity-only mode:
+    ```tsx
+    dappAddress={embeddedAddress ?? undefined}
+    ```
+  </Step>
+
+  <Step title="Add Login Handler">
+    Connect your login function so users can authenticate:
+    ```tsx
+    onRequestConnect={requestLogin}
+    ```
+  </Step>
+
+  <Step title="Customize Button Text">
+    Optional - customize the connect button label:
+    ```tsx
+    connectButtonLabel="Sign in to Continue"
+    ```
+  </Step>
+
+  <Step title="Keep Fallback">
+    Provide `reownAppId` as fallback for users without embedded wallets:
+    ```tsx
+    reownAppId={process.env.NEXT_PUBLIC_REOWN_PROJECT_ID}
+    ```
+  </Step>
+</Steps>
+
+## Withdraw Flow Integration
+
+Withdrawals require transaction signing. Here's how to implement it with Privy:
+
+### Step 1: Create Signing Handler
+
+```tsx app/embedded-withdraw-handler.tsx
+"use client";
+
+import { useEffect, type RefObject } from "react";
+import { useWallets, getEmbeddedConnectedWallet } from "@privy-io/react-auth";
+import { hexToBytes, toHex, type Hex } from "viem";
+import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+
+export function EmbeddedWithdrawHandler({
+  signRef,
+}: {
+  signRef: RefObject<
+    ((request: SafeTransactionRequest) => Promise<{ signature: Hex }>) | null
+  >;
+}) {
+  const { wallets } = useWallets();
+
+  useEffect(() => {
+    signRef.current = async (
+      request: SafeTransactionRequest
+    ): Promise<{ signature: Hex }> => {
+      const embeddedWallet = getEmbeddedConnectedWallet(wallets);
+      if (!embeddedWallet) {
+        throw new Error("No Privy embedded wallet found. Please log in first.");
+      }
+
+      // Switch to the Safe's chain
+      await embeddedWallet.switchChain(request.chainId);
+      const provider = await embeddedWallet.getEthereumProvider();
+
+      console.log("[withdraw] signing safeTxHash via personal_sign");
+      console.log("[withdraw] safeTxHash:", request.safeTxHash);
+      console.log("[withdraw] signer:", embeddedWallet.address);
+
+      // Call personal_sign directly to bypass Privy's UI
+      const rawSignature = (await provider.request({
+        method: "personal_sign",
+        params: [request.safeTxHash, embeddedWallet.address],
+      })) as Hex;
+
+      console.log("[withdraw] got signature:", rawSignature);
+
+      // Adjust v by +4 for Safe's eth_sign verification path
+      // Safe checks v > 30 and verifies via
+      // keccak256("\x19Ethereum Signed Message:\n32" + hash)
+      const sigBytes = hexToBytes(rawSignature);
+      sigBytes[64] += 4;
+      const signature = toHex(sigBytes);
+
+      console.log("[withdraw] adjusted signature (v+4):", signature);
+
+      return { signature };
+    };
+
+    return () => {
+      signRef.current = null;
+    };
+  }, [wallets, signRef]);
+
+  return null;
+}
+```
+
+<Warning>
+**Critical**: The signature adjustment (v+4) is required for Safe compatibility. Safe contracts expect a specific signature format that differs from standard `personal_sign`.
+</Warning>
+
+### Step 2: Use in WithdrawModal
+
+```tsx
+import { WithdrawModal } from "@rhinestone/deposit-modal/reown";
+import { useEmbeddedMode } from "./providers";
+import { EmbeddedWithdrawHandler } from "./embedded-withdraw-handler";
+import { useRef, useCallback, Suspense } from "react";
+import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+import type { Hex } from "viem";
+
+export function WithdrawWidget() {
+  const [isOpen, setIsOpen] = useState(false);
+  const { isEmbedded, embeddedAddress, requestLogin } = useEmbeddedMode();
+  const withdrawSignRef = useRef<
+    ((request: SafeTransactionRequest) => Promise<{ signature: Hex }>) | null
+  >(null);
+
+  const handleSignTransaction = useCallback(
+    async (request: SafeTransactionRequest): Promise<{ signature: Hex }> => {
+      if (!withdrawSignRef.current) {
+        throw new Error("Privy embedded wallet not available");
+      }
+      return withdrawSignRef.current(request);
+    },
+    []
+  );
+
+  return (
+    <>
+      {isEmbedded && (
+        <Suspense fallback={null}>
+          <EmbeddedWithdrawHandler signRef={withdrawSignRef} />
+        </Suspense>
+      )}
+
+      <WithdrawModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        dappAddress={embeddedAddress ?? undefined}
+        reownAppId={!isEmbedded ? process.env.NEXT_PUBLIC_REOWN_PROJECT_ID : undefined}
+        onSignTransaction={isEmbedded ? handleSignTransaction : undefined}
+        onRequestConnect={requestLogin}
+        safeAddress={safeAddress}
+        sourceChain={8453}
+        sourceToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+        targetChain={42161}
+        targetToken="0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
+        onWithdrawComplete={(data) => {
+          console.log("Complete:", data);
+          setIsOpen(false);
+        }}
+      />
+    </>
+  );
+}
+```
+
+## Login Button Component
+
+Create a login button to let users authenticate:
+
+```tsx app/embedded-login-button.tsx
+"use client";
+
+import { usePrivy } from "@privy-io/react-auth";
+
+export function EmbeddedLoginButton() {
+  const { ready, authenticated, login, logout, user } = usePrivy();
+
+  if (!ready) {
+    return <span>Loading Privy...</span>;
+  }
+
+  if (authenticated) {
+    const embeddedWallet = user?.linkedAccounts?.find(
+      (a) => a.type === "wallet" && a.walletClientType === "privy"
+    );
+    const addr =
+      embeddedWallet && "address" in embeddedWallet
+        ? embeddedWallet.address
+        : null;
+    const truncated = addr
+      ? `${addr.slice(0, 6)}...${addr.slice(-4)}`
+      : "Logged in";
+
+    return (
+      <button onClick={() => logout()}>
+        {truncated} · Logout
+      </button>
+    );
+  }
+
+  return (
+    <button onClick={() => login()}>
+      Privy Login
+    </button>
+  );
+}
+```
+
+## Complete Example
+
+Here's a complete implementation combining all pieces:
+
+```tsx app/page.tsx
+"use client";
+
+import { useState, useRef, useCallback, Suspense, lazy } from "react";
+import { DepositModal, WithdrawModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+import { useEmbeddedMode } from "./providers";
+import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+import type { Hex } from "viem";
+
+const LazyEmbeddedWithdrawHandler = lazy(() =>
+  import("./embedded-withdraw-handler").then((m) => ({
+    default: m.EmbeddedWithdrawHandler,
+  }))
+);
+
+const LazyEmbeddedLoginButton = lazy(() =>
+  import("./embedded-login-button").then((m) => ({
+    default: m.EmbeddedLoginButton,
+  }))
+);
+
+export default function Home() {
+  const [showDeposit, setShowDeposit] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const { isEmbedded, embeddedAddress, privyAvailable, requestLogin } =
+    useEmbeddedMode();
+  const withdrawSignRef = useRef<
+    ((request: SafeTransactionRequest) => Promise<{ signature: Hex }>) | null
+  >(null);
+
+  const handleSignTransaction = useCallback(
+    async (request: SafeTransactionRequest): Promise<{ signature: Hex }> => {
+      if (!withdrawSignRef.current) {
+        throw new Error("Privy embedded wallet not available");
+      }
+      return withdrawSignRef.current(request);
+    },
+    []
+  );
+
+  return (
+    <div>
+      {isEmbedded && (
+        <Suspense fallback={null}>
+          <LazyEmbeddedWithdrawHandler signRef={withdrawSignRef} />
+        </Suspense>
+      )}
+
+      {privyAvailable && (
+        <Suspense fallback={null}>
+          <LazyEmbeddedLoginButton />
+        </Suspense>
+      )}
+
+      <button onClick={() => setShowDeposit(true)}>
+        Open Deposit
+      </button>
+      <button onClick={() => setShowWithdraw(true)}>
+        Open Withdraw
+      </button>
+
+      <DepositModal
+        isOpen={showDeposit}
+        onClose={() => setShowDeposit(false)}
+        dappAddress={embeddedAddress ?? undefined}
+        reownAppId={process.env.NEXT_PUBLIC_REOWN_PROJECT_ID}
+        onRequestConnect={privyAvailable ? requestLogin : undefined}
+        targetChain={8453}
+        targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+        recipient={embeddedAddress ?? undefined}
+        onDepositComplete={(data) => {
+          console.log("Deposit complete:", data);
+          setShowDeposit(false);
+        }}
+      />
+
+      <WithdrawModal
+        isOpen={showWithdraw}
+        onClose={() => setShowWithdraw(false)}
+        dappAddress={embeddedAddress ?? undefined}
+        reownAppId={!isEmbedded ? process.env.NEXT_PUBLIC_REOWN_PROJECT_ID : undefined}
+        onSignTransaction={isEmbedded ? handleSignTransaction : undefined}
+        onRequestConnect={privyAvailable ? requestLogin : undefined}
+        safeAddress="0x..." // User's Safe address
+        sourceChain={8453}
+        sourceToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+        targetChain={42161}
+        targetToken="0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
+        onWithdrawComplete={(data) => {
+          console.log("Withdraw complete:", data);
+          setShowWithdraw(false);
+        }}
+      />
+    </div>
+  );
+}
+```
+
+## Key Concepts
+
+<Accordion title="dappAddress Prop">
+  When you provide `dappAddress`, the modal enables identity-only mode:
+  - No QR code scanning required
+  - Uses the embedded wallet for all operations
+  - Seamless user experience
+
+  ```tsx
+  <DepositModal
+    dappAddress={embeddedWalletAddress}
+    // ... other props
+  />
+  ```
+</Accordion>
+
+<Accordion title="onRequestConnect Callback">
+  This callback is triggered when the user needs to connect. Use it to open your login flow:
+
+  ```tsx
+  <DepositModal
+    onRequestConnect={() => privy.login()}
+    // ... other props
+  />
+  ```
+</Accordion>
+
+<Accordion title="onSignTransaction (Withdrawals Only)">
+  For withdrawals, provide a signing function:
+
+  ```tsx
+  <WithdrawModal
+    onSignTransaction={async (request) => {
+      const signature = await signWithEmbeddedWallet(request);
+      return { signature };
+    }}
+    // ... other props
+  />
+  ```
+</Accordion>
+
+<Accordion title="Safe Signature Format">
+  Safe contracts require a specific signature format. Always adjust the v value:
+
+  ```tsx
+  const sigBytes = hexToBytes(rawSignature);
+  sigBytes[64] += 4; // Critical for Safe compatibility
+  const signature = toHex(sigBytes);
+  ```
+</Accordion>
+
+## Benefits Over Standard Flow
+
+<Tabs>
+  <Tab title="User Experience">
+    **Standard Flow**:
+    - User clicks "Connect"
+    - Scans QR code with wallet app
+    - Approves connection
+    - Returns to your app
+    - Initiates transaction
+    - Approves in wallet app
+
+    **Embedded Flow**:
+    - User clicks "Login"
+    - Authenticates (email/social)
+    - Immediately ready to transact
+    - Signs in-app
+  </Tab>
+
+  <Tab title="Mobile Experience">
+    **Standard Flow**:
+    - Deep links between apps
+    - Context switching
+    - Potential app state loss
+
+    **Embedded Flow**:
+    - Everything in-app
+    - No context switching
+    - Smooth experience
+  </Tab>
+
+  <Tab title="Onboarding">
+    **Standard Flow**:
+    - User needs existing wallet
+    - Must understand crypto
+    - High friction for new users
+
+    **Embedded Flow**:
+    - Wallet created automatically
+    - Familiar login methods
+    - Low friction onboarding
+  </Tab>
+</Tabs>
+
+## Testing
+
+<Steps>
+  <Step title="Set Up Environment">
+    Add your Privy App ID to `.env.local`:
+    ```bash
+    NEXT_PUBLIC_PRIVY_APP_ID="your-app-id"
+    ```
+  </Step>
+
+  <Step title="Test Login Flow">
+    - Click the login button
+    - Complete Privy authentication
+    - Verify the embedded wallet address appears
+  </Step>
+
+  <Step title="Test Deposit">
+    - Open deposit modal
+    - Verify no QR code is shown
+    - Complete a test deposit
+    - Check `onDepositComplete` fires
+  </Step>
+
+  <Step title="Test Withdraw">
+    - Ensure you have a Safe with the embedded wallet as owner
+    - Open withdraw modal
+    - Complete signature flow
+    - Verify signature adjustment works
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<Accordion title="Signature Rejected by Safe">
+  **Problem**: Safe contract rejects the signature.
+
+  **Solution**: Ensure you're adjusting the signature's v value:
+  ```tsx
+  const sigBytes = hexToBytes(rawSignature);
+  sigBytes[64] += 4; // Must add 4 to v
+  const signature = toHex(sigBytes);
+  ```
+</Accordion>
+
+<Accordion title="QR Code Still Showing">
+  **Problem**: Modal still shows QR code with embedded wallet.
+
+  **Solution**: Verify you're passing `dappAddress`:
+  ```tsx
+  <DepositModal
+    dappAddress={embeddedAddress ?? undefined} // Must be defined
+    // ... other props
+  />
+  ```
+</Accordion>
+
+<Accordion title="Login Button Not Working">
+  **Problem**: Login callback not firing.
+
+  **Solution**: Ensure `onRequestConnect` is connected:
+  ```tsx
+  <DepositModal
+    onRequestConnect={requestLogin} // Must be defined
+    // ... other props
+  />
+  ```
+</Accordion>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Deposit Flow" icon="arrow-down" href="/guides/deposit-flow">
+    Review the complete deposit flow implementation
+  </Card>
+  <Card title="Withdraw Flow" icon="arrow-up" href="/guides/withdraw-flow">
+    Learn about Safe withdrawals in detail
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    Explore all configuration options
+  </Card>
+</CardGroup>

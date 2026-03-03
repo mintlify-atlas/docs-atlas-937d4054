@@ -1,0 +1,126 @@
+---
+title: Introduction
+description: Interactive demo showcasing the @rhinestone/deposit-modal SDK for seamless deposit and withdraw flows
+---
+
+<img
+  className="block dark:hidden"
+  src="/images/hero-light.svg"
+  alt="Rhinestone Deposit Widget Demo"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/hero-dark.svg"
+  alt="Rhinestone Deposit Widget Demo"
+/>
+
+## Welcome to the Deposit Widget Demo
+
+This is an interactive demo and configurator for the [`@rhinestone/deposit-modal`](https://www.npmjs.com/package/@rhinestone/deposit-modal) SDK. The demo provides a live preview environment where you can test deposit and withdraw flows, customize appearance, and generate production-ready code.
+
+<CardGroup cols={2}>
+  <Card
+    title="Quick Start"
+    icon="rocket"
+    href="/quickstart"
+  >
+    Get the demo running locally in under 2 minutes
+  </Card>
+  <Card
+    title="SDK Overview"
+    icon="book"
+    href="/guides/overview"
+  >
+    Learn how the deposit modal SDK works under the hood
+  </Card>
+  <Card
+    title="Configuration"
+    icon="sliders"
+    href="/guides/configuration"
+  >
+    Explore theming, branding, and UI customization options
+  </Card>
+  <Card
+    title="API Reference"
+    icon="code"
+    href="/api-reference"
+  >
+    Complete reference for DepositModal and WithdrawModal components
+  </Card>
+</CardGroup>
+
+## What You'll Find
+
+The demo application showcases:
+
+<AccordionGroup>
+  <Accordion title="Interactive Configurator" icon="sliders">
+    Configure deposit and withdraw flows with a visual interface. Adjust chains, tokens, amounts, and recipients in real-time with immediate preview updates.
+  </Accordion>
+
+  <Accordion title="Live Code Generation" icon="code">
+    See the exact React code needed to implement your configuration. Copy and paste production-ready code directly into your application.
+  </Accordion>
+
+  <Accordion title="Theme Customization" icon="palette">
+    Test light and dark modes, customize accent colors, adjust border radius, and configure all visual aspects of the modal interface.
+  </Accordion>
+
+  <Accordion title="Dual Flow Support" icon="arrows-repeat">
+    Switch between deposit flow (bringing funds into a smart account) and withdraw flow (moving funds out via Safe) with a single toggle.
+  </Accordion>
+</AccordionGroup>
+
+## Key Features
+
+<CardGroup cols={3}>
+  <Card icon="wallet">
+    **Multi-Chain Support**
+    
+    Deposit and withdraw across Ethereum, Base, Arbitrum, Optimism, Polygon, BSC, and Muster
+  </Card>
+  <Card icon="coins">
+    **Token Flexibility**
+    
+    Support for native ETH and popular stablecoins (USDC, USDT, DAI) on each chain
+  </Card>
+  <Card icon="bolt">
+    **Session Signing**
+    
+    Configure session scope with auto or custom chain selection for optimized UX
+  </Card>
+  <Card icon="shield">
+    **Safe Integration**
+    
+    Withdraw directly from Safe smart accounts with signature-based transactions
+  </Card>
+  <Card icon="paintbrush">
+    **Full Theming**
+    
+    Customize colors, radius, fonts, icons, and branding to match your app
+  </Card>
+  <Card icon="gauge">
+    **Deposit Limits**
+    
+    Set minimum and maximum deposit amounts in USD for risk management
+  </Card>
+</CardGroup>
+
+<Note>
+  This demo uses the Reown (formerly WalletConnect) integration from `@rhinestone/deposit-modal/reown`. The SDK also supports Privy for embedded wallet flows.
+</Note>
+
+## Technology Stack
+
+The demo is built with modern web technologies:
+
+- **Next.js 16** - React framework with App Router
+- **Tailwind CSS 4** - Utility-first styling
+- **Wagmi 3** - React hooks for Ethereum
+- **Viem 2** - TypeScript Ethereum library
+- **Reown AppKit** - Wallet connection interface
+- **Privy** - Optional embedded wallet provider
+
+## Getting Started
+
+Ready to explore the demo? Head to the [Quick Start](/quickstart) guide to clone the repository and run the configurator locally.

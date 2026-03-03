@@ -1,0 +1,500 @@
+---
+title: 'Deposit Flow Guide'
+description: 'Comprehensive guide to implementing and customizing the deposit flow in your application'
+---
+
+The deposit flow enables users to deposit assets from any supported source chain to a destination chain and address. This guide covers implementation, customization, and best practices.
+
+## How It Works
+
+The deposit flow consists of four main steps:
+
+<Steps>
+  <Step title="Connect Wallet">
+    Users connect their wallet using the Reown (formerly WalletConnect) integration. The modal supports all major wallet providers.
+  </Step>
+
+  <Step title="Configure Transfer">
+    Users select the source chain, token, and amount they want to deposit. The modal shows real-time balance information and validates inputs.
+  </Step>
+
+  <Step title="Create Intent">
+    The modal creates a cross-chain intent and requests user signature. This intent is registered with Rhinestone's solver network.
+  </Step>
+
+  <Step title="Execute & Confirm">
+    The solver executes the transfer and delivers funds to the destination. Users receive confirmation when the transfer completes.
+  </Step>
+</Steps>
+
+## Basic Implementation
+
+Here's how to implement the deposit flow in your application:
+
+```tsx
+import { DepositModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+import { useState } from "react";
+
+export function DepositWidget() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>
+        Deposit Funds
+      </button>
+
+      <DepositModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        reownAppId={process.env.NEXT_PUBLIC_REOWN_PROJECT_ID}
+        targetChain={8453} // Base
+        targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" // USDC
+        recipient={userAddress} // Where to send the funds
+        forceRegister={true}
+        onDepositComplete={(data) => {
+          console.log("Deposit complete:", data);
+          setIsOpen(false);
+        }}
+        onError={(error) => {
+          console.error("Deposit error:", error);
+        }}
+      />
+    </>
+  );
+}
+```
+
+<Info>
+The `forceRegister` prop ensures that each deposit creates a fresh intent registration. This is useful during development and testing.
+</Info>
+
+## Required Props
+
+<ParamField path="isOpen" type="boolean" required>
+  Controls whether the modal is displayed
+</ParamField>
+
+<ParamField path="onClose" type="() => void" required>
+  Callback function when the modal is closed
+</ParamField>
+
+<ParamField path="targetChain" type="number" required>
+  The destination chain ID where funds will be deposited
+</ParamField>
+
+<ParamField path="targetToken" type="Address" required>
+  The token address on the destination chain. Use `NATIVE_TOKEN_ADDRESS` constant for native ETH.
+
+  ```tsx
+  import { NATIVE_TOKEN_ADDRESS } from "@rhinestone/deposit-modal/constants";
+
+  <DepositModal
+    targetToken={NATIVE_TOKEN_ADDRESS} // For ETH
+    // ... other props
+  />
+  ```
+</ParamField>
+
+## Optional Configuration
+
+### Reown Integration
+
+<ParamField path="reownAppId" type="string">
+  Your Reown (WalletConnect) project ID. Required for QR code wallet connection.
+
+  ```tsx
+  <DepositModal
+    reownAppId="YOUR_REOWN_PROJECT_ID"
+    // ... other props
+  />
+  ```
+
+  <Note>
+  Get your project ID from [Reown Cloud](https://cloud.reown.com/)
+  </Note>
+</ParamField>
+
+### Recipient Address
+
+<ParamField path="recipient" type="Address">
+  The address that will receive the deposited funds. If not specified, funds are sent to the connected wallet.
+
+  ```tsx
+  <DepositModal
+    recipient={userAddress}
+    // ... other props
+  />
+  ```
+
+  <Tip>
+  Set this to the user's account address in your application to ensure funds arrive at the correct destination.
+  </Tip>
+</ParamField>
+
+### Amount Prefill
+
+<ParamField path="defaultAmount" type="string">
+  Pre-populate the amount field with a default value:
+
+  ```tsx
+  <DepositModal
+    defaultAmount="10" // Pre-fill with 10 tokens
+    // ... other props
+  />
+  ```
+</ParamField>
+
+### Transaction Confirmation
+
+<ParamField path="waitForFinalTx" type="boolean" default="true">
+  Whether to wait for final on-chain confirmation or accept solver pre-confirmation:
+
+  ```tsx
+  <DepositModal
+    waitForFinalTx={false} // Use pre-confirmation for faster UX
+    // ... other props
+  />
+  ```
+
+  <Warning>
+  Setting `waitForFinalTx={false}` provides a faster user experience but means the `onDepositComplete` callback fires when the solver provides pre-confirmation, not when the final transaction is mined.
+  </Warning>
+</ParamField>
+
+### Session Signing
+
+<ParamField path="sessionChainIds" type="number[]">
+  Specify which chains to include in the session key for gasless transactions:
+
+  ```tsx
+  <DepositModal
+    sessionChainIds={[8453, 42161, 10]} // Base, Arbitrum, Optimism
+    // ... other props
+  />
+  ```
+
+  If not specified, the modal uses intelligent defaults based on the target chain.
+</ParamField>
+
+### Force Registration
+
+<ParamField path="forceRegister" type="boolean" default="false">
+  Force creation of a new intent registration for each deposit:
+
+  ```tsx
+  <DepositModal
+    forceRegister={true}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+## Theme Customization
+
+The deposit modal is highly customizable. Configure appearance using the `theme` prop:
+
+```tsx
+<DepositModal
+  theme={{
+    mode: "dark",
+    radius: "lg",
+    ctaColor: "#30a46c",
+    fontColor: "#ffffff",
+    iconColor: "#a1a1aa",
+    ctaHoverColor: "#2d9a5f",
+    borderColor: "#27272a",
+    backgroundColor: "#18181b",
+  }}
+  // ... other props
+/>
+```
+
+<Accordion title="Theme Options">
+  <ParamField path="theme.mode" type="'light' | 'dark'" default="light">
+    Color scheme mode
+  </ParamField>
+
+  <ParamField path="theme.radius" type="'sm' | 'md' | 'lg'" default="md">
+    Border radius size for UI elements
+  </ParamField>
+
+  <ParamField path="theme.ctaColor" type="string">
+    Primary action button color (hex format)
+  </ParamField>
+
+  <ParamField path="theme.ctaHoverColor" type="string">
+    Button hover state color
+  </ParamField>
+
+  <ParamField path="theme.fontColor" type="string">
+    Main text color
+  </ParamField>
+
+  <ParamField path="theme.iconColor" type="string">
+    Icon color throughout the modal
+  </ParamField>
+
+  <ParamField path="theme.borderColor" type="string">
+    Border color for containers and inputs
+  </ParamField>
+
+  <ParamField path="theme.backgroundColor" type="string">
+    Modal background color
+  </ParamField>
+</Accordion>
+
+## Branding
+
+Customize the modal with your application's branding:
+
+```tsx
+<DepositModal
+  branding={{
+    title: "My App",
+    logoUrl: "https://example.com/logo.png",
+  }}
+  // ... other props
+/>
+```
+
+<ParamField path="branding.title" type="string">
+  Application name displayed in the modal header
+</ParamField>
+
+<ParamField path="branding.logoUrl" type="string">
+  URL to your application logo (shown when `uiConfig.showLogo` is true)
+</ParamField>
+
+## UI Configuration
+
+Fine-tune the user interface with the `uiConfig` prop:
+
+```tsx
+<DepositModal
+  uiConfig={{
+    showLogo: true,
+    showStepper: true,
+    balance: {
+      title: "Your Balance",
+      amount: "$1,234.56",
+    },
+    maxDepositUsd: 1000,
+    minDepositUsd: 10,
+  }}
+  // ... other props
+/>
+```
+
+<Accordion title="UI Config Options">
+  <ParamField path="uiConfig.showLogo" type="boolean" default="false">
+    Display the branding logo in the modal header
+  </ParamField>
+
+  <ParamField path="uiConfig.showStepper" type="boolean" default="false">
+    Show progress stepper to indicate current step
+  </ParamField>
+
+  <ParamField path="uiConfig.balance" type="object">
+    Display custom balance information:
+
+    ```tsx
+    balance: {
+      title: "Your Balance",
+      amount: "$1,234.56" // Optional
+    }
+    ```
+  </ParamField>
+
+  <ParamField path="uiConfig.maxDepositUsd" type="number">
+    Maximum deposit amount in USD. The modal will prevent deposits exceeding this value.
+  </ParamField>
+
+  <ParamField path="uiConfig.minDepositUsd" type="number">
+    Minimum deposit amount in USD. The modal will prevent deposits below this value.
+  </ParamField>
+</Accordion>
+
+## Event Callbacks
+
+Handle deposit lifecycle events:
+
+### onDepositComplete
+
+```tsx
+<DepositModal
+  onDepositComplete={(data) => {
+    console.log("Deposit completed:", data);
+    // Update your UI
+    // Close the modal
+    // Show success notification
+  }}
+  // ... other props
+/>
+```
+
+Called when the deposit is successfully completed. The timing depends on the `waitForFinalTx` setting.
+
+### onError
+
+```tsx
+<DepositModal
+  onError={(error) => {
+    console.error("Deposit failed:", error);
+    // Show error notification
+    // Log to error tracking service
+  }}
+  // ... other props
+/>
+```
+
+Called when an error occurs during the deposit process.
+
+## Advanced: Embedded Wallet Support
+
+For applications using embedded wallets (like Privy), you can enable a seamless deposit flow without QR codes:
+
+```tsx
+<DepositModal
+  dappAddress={embeddedWalletAddress}
+  onRequestConnect={handlePrivyLogin}
+  connectButtonLabel="Connect with Privy"
+  // ... other props
+/>
+```
+
+<ParamField path="dappAddress" type="Address">
+  The embedded wallet address. When provided, enables identity-only flow without QR code scanning.
+</ParamField>
+
+<ParamField path="onRequestConnect" type="() => void">
+  Callback to trigger your embedded wallet login flow
+</ParamField>
+
+<ParamField path="connectButtonLabel" type="string">
+  Custom text for the connect wallet button
+</ParamField>
+
+<Info>
+See the [Embedded Wallets Guide](/guides/embedded-wallets) for complete integration instructions.
+</Info>
+
+## Complete Example
+
+Here's a full implementation from the demo application:
+
+```tsx app/page.tsx
+import { DepositModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+import { useState } from "react";
+
+const DEFAULT_RECIPIENT = "0x0197d7FaFCA118Bc91f6854B9A2ceea94E676585";
+
+export default function Home() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [targetChain] = useState(8453); // Base
+  const [targetToken] = useState(
+    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" // USDC on Base
+  );
+
+  return (
+    <div>
+      <button onClick={() => setIsOpen(true)}>
+        Open Deposit Modal
+      </button>
+
+      <DepositModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        reownAppId={process.env.NEXT_PUBLIC_REOWN_PROJECT_ID}
+        targetChain={targetChain}
+        targetToken={targetToken}
+        recipient={DEFAULT_RECIPIENT}
+        forceRegister={true}
+        waitForFinalTx={false}
+        theme={{
+          mode: "light",
+          radius: "lg",
+        }}
+        branding={{
+          title: "Deposit",
+          logoUrl: "https://github.com/rhinestonewtf.png",
+        }}
+        uiConfig={{
+          showLogo: false,
+          showStepper: false,
+          balance: {
+            title: "Nexus balance",
+          },
+          maxDepositUsd: 100,
+        }}
+        onDepositComplete={(data) => {
+          console.log("Complete:", data);
+          setIsOpen(false);
+        }}
+        onError={(error) => {
+          console.error("Error:", error);
+        }}
+      />
+    </div>
+  );
+}
+```
+
+## Supported Chains and Tokens
+
+The deposit modal supports multiple chains and tokens. Import constants to work with them:
+
+```tsx
+import {
+  SOURCE_CHAINS,
+  NATIVE_TOKEN_ADDRESS,
+  getTokenAddress,
+  getSupportedTokenSymbolsForChain,
+} from "@rhinestone/deposit-modal/constants";
+
+// Get supported tokens for a chain
+const tokens = getSupportedTokenSymbolsForChain(8453); // ["ETH", "USDC", "USDT", ...]
+
+// Get token address
+const usdcAddress = getTokenAddress("USDC", 8453);
+
+// Use native token
+const ethAddress = NATIVE_TOKEN_ADDRESS;
+```
+
+<Tip>
+The demo application filters chains to show only those with available token support. You can use the same pattern in your app.
+</Tip>
+
+## Testing Tips
+
+<Steps>
+  <Step title="Use the Demo Configurator">
+    Use the demo configurator to experiment with different settings before implementing in your application.
+  </Step>
+
+  <Step title="Start with forceRegister">
+    During development, use `forceRegister={true}` to ensure fresh intent registrations for each test.
+  </Step>
+
+  <Step title="Test Different Chains">
+    Verify your implementation works across different source and destination chains.
+  </Step>
+
+  <Step title="Test Error Handling">
+    Ensure your `onError` callback properly handles and displays errors to users.
+  </Step>
+</Steps>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Withdraw Flow" icon="arrow-up" href="/guides/withdraw-flow">
+    Learn about implementing withdrawals from Safe accounts
+  </Card>
+  <Card title="Embedded Wallets" icon="wallet" href="/guides/embedded-wallets">
+    Add embedded wallet support with Privy
+  </Card>
+</CardGroup>

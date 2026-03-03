@@ -1,0 +1,572 @@
+---
+title: 'Withdraw Flow Guide'
+description: 'Learn how to implement withdrawals from Safe accounts with the WithdrawModal component'
+---
+
+The withdraw flow enables users to withdraw assets from a Safe (formerly Gnosis Safe) account to any supported destination chain. This guide covers Safe integration, transaction signing, and best practices.
+
+## How It Works
+
+The withdraw flow has unique requirements compared to deposits because it involves withdrawing from a Safe account:
+
+<Steps>
+  <Step title="Connect Wallet">
+    Users connect their wallet that has signing authority for the Safe account.
+  </Step>
+
+  <Step title="Configure Withdrawal">
+    Users specify the withdrawal amount and destination. The modal validates the Safe balance and permissions.
+  </Step>
+
+  <Step title="Sign Safe Transaction">
+    The user signs the Safe transaction request. This can be done via:
+    - Standard wallet connection (Reown/WalletConnect)
+    - Embedded wallet integration (Privy)
+  </Step>
+
+  <Step title="Execute & Deliver">
+    Rhinestone's solver network executes the withdrawal and delivers funds to the destination chain.
+  </Step>
+</Steps>
+
+<Warning>
+The withdraw flow requires a valid Safe address with sufficient balance and signing authority.
+</Warning>
+
+## Basic Implementation
+
+Here's how to implement the withdraw flow:
+
+```tsx
+import { WithdrawModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+import { useState } from "react";
+
+export function WithdrawWidget() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>
+        Withdraw Funds
+      </button>
+
+      <WithdrawModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        reownAppId={process.env.NEXT_PUBLIC_REOWN_PROJECT_ID}
+        safeAddress="0x..." // User's Safe address
+        sourceChain={8453} // Base
+        sourceToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" // USDC
+        targetChain={42161} // Arbitrum
+        targetToken="0xaf88d065e77c8cC2239327C5EDb3A432268e5831" // USDC
+        recipient={destinationAddress}
+        forceRegister={true}
+        onWithdrawComplete={(data) => {
+          console.log("Withdrawal complete:", data);
+          setIsOpen(false);
+        }}
+        onError={(error) => {
+          console.error("Withdrawal error:", error);
+        }}
+      />
+    </>
+  );
+}
+```
+
+## Required Props
+
+<ParamField path="isOpen" type="boolean" required>
+  Controls whether the modal is displayed
+</ParamField>
+
+<ParamField path="onClose" type="() => void" required>
+  Callback function when the modal is closed
+</ParamField>
+
+<ParamField path="safeAddress" type="Address" required>
+  The Safe account address to withdraw from
+
+  ```tsx
+  <WithdrawModal
+    safeAddress="0x1234..." // Must be a valid Safe
+    // ... other props
+  />
+  ```
+
+  <Info>
+  The connected wallet must have signing authority for this Safe account.
+  </Info>
+</ParamField>
+
+<ParamField path="sourceChain" type="number" required>
+  The chain ID where the Safe is deployed
+</ParamField>
+
+<ParamField path="sourceToken" type="Address" required>
+  The token address to withdraw from the Safe
+
+  ```tsx
+  import { NATIVE_TOKEN_ADDRESS } from "@rhinestone/deposit-modal/constants";
+
+  <WithdrawModal
+    sourceToken={NATIVE_TOKEN_ADDRESS} // For native ETH
+    // ... other props
+  />
+  ```
+</ParamField>
+
+<ParamField path="targetChain" type="number" required>
+  The destination chain ID where funds will be sent
+</ParamField>
+
+<ParamField path="targetToken" type="Address" required>
+  The token address on the destination chain
+</ParamField>
+
+## Safe Transaction Signing
+
+The withdraw flow requires signing Safe transactions. You have two options:
+
+<Tabs>
+  <Tab title="Standard Wallet (Reown)">
+    Use standard wallet connection via Reown (WalletConnect):
+
+    ```tsx
+    <WithdrawModal
+      reownAppId="YOUR_REOWN_PROJECT_ID"
+      safeAddress={safeAddress}
+      sourceChain={8453}
+      sourceToken={usdcAddress}
+      targetChain={42161}
+      targetToken={usdcAddress}
+      // ... other props
+    />
+    ```
+
+    Users will connect their wallet through the standard WalletConnect flow.
+  </Tab>
+
+  <Tab title="Embedded Wallet (Privy)">
+    For embedded wallets, provide a custom signing function:
+
+    ```tsx
+    import { useRef } from "react";
+    import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+    import type { Hex } from "viem";
+
+    function MyComponent() {
+      const handleSignTransaction = async (
+        request: SafeTransactionRequest
+      ): Promise<{ signature: Hex }> => {
+        // Sign with your embedded wallet
+        const signature = await signWithPrivy(request);
+        return { signature };
+      };
+
+      return (
+        <WithdrawModal
+          dappAddress={embeddedWalletAddress}
+          onSignTransaction={handleSignTransaction}
+          safeAddress={safeAddress}
+          // ... other props
+        />
+      );
+    }
+    ```
+
+    <Info>
+    See the [Embedded Wallets Guide](/guides/embedded-wallets) for complete Privy integration.
+    </Info>
+  </Tab>
+</Tabs>
+
+## Optional Configuration
+
+### Reown Integration
+
+<ParamField path="reownAppId" type="string">
+  Your Reown (WalletConnect) project ID for standard wallet connections:
+
+  ```tsx
+  <WithdrawModal
+    reownAppId="YOUR_REOWN_PROJECT_ID"
+    // ... other props
+  />
+  ```
+
+  <Note>
+  Not required when using embedded wallets with `dappAddress` and `onSignTransaction`.
+  </Note>
+</ParamField>
+
+### Recipient Address
+
+<ParamField path="recipient" type="Address">
+  The address that will receive withdrawn funds on the destination chain:
+
+  ```tsx
+  <WithdrawModal
+    recipient={userDestinationAddress}
+    // ... other props
+  />
+  ```
+
+  If not specified, funds are sent to the connected wallet address.
+</ParamField>
+
+### Amount Prefill
+
+<ParamField path="defaultAmount" type="string">
+  Pre-populate the withdrawal amount:
+
+  ```tsx
+  <WithdrawModal
+    defaultAmount="25"
+    // ... other props
+  />
+  ```
+</ParamField>
+
+### Transaction Confirmation
+
+<ParamField path="waitForFinalTx" type="boolean" default="true">
+  Wait for final on-chain confirmation or accept pre-confirmation:
+
+  ```tsx
+  <WithdrawModal
+    waitForFinalTx={false} // Faster UX
+    // ... other props
+  />
+  ```
+</ParamField>
+
+### Session Signing
+
+<ParamField path="sessionChainIds" type="number[]">
+  Chains to include in the session key:
+
+  ```tsx
+  <WithdrawModal
+    sessionChainIds={[8453, 42161, 10]}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+### Force Registration
+
+<ParamField path="forceRegister" type="boolean" default="false">
+  Force new intent registration:
+
+  ```tsx
+  <WithdrawModal
+    forceRegister={true}
+    // ... other props
+  />
+  ```
+</ParamField>
+
+## Theme & Branding
+
+The WithdrawModal supports the same customization options as DepositModal:
+
+```tsx
+<WithdrawModal
+  theme={{
+    mode: "dark",
+    radius: "lg",
+    ctaColor: "#30a46c",
+  }}
+  branding={{
+    title: "Withdraw",
+    logoUrl: "https://example.com/logo.png",
+  }}
+  uiConfig={{
+    showLogo: true,
+    showStepper: true,
+    balance: {
+      title: "Safe Balance",
+      amount: "$1,234.56",
+    },
+  }}
+  // ... other props
+/>
+```
+
+<Accordion title="Customization Options">
+  All theme, branding, and UI configuration options from the DepositModal are supported:
+
+  - **Theme**: mode, radius, colors (cta, font, icon, border, background)
+  - **Branding**: title, logoUrl
+  - **UI Config**: showLogo, showStepper, balance
+
+  <Note>
+  The `maxDepositUsd` and `minDepositUsd` options are NOT available for withdrawals.
+  </Note>
+</Accordion>
+
+## Event Callbacks
+
+### onWithdrawComplete
+
+```tsx
+<WithdrawModal
+  onWithdrawComplete={(data) => {
+    console.log("Withdrawal completed:", data);
+    // Update your UI
+    // Show success message
+  }}
+  // ... other props
+/>
+```
+
+Called when the withdrawal successfully completes.
+
+### onError
+
+```tsx
+<WithdrawModal
+  onError={(error) => {
+    console.error("Withdrawal failed:", error);
+    // Handle error
+    // Show error message
+  }}
+  // ... other props
+/>
+```
+
+Called when an error occurs during withdrawal.
+
+## Complete Example from Demo
+
+Here's the full withdraw implementation from the demo application:
+
+```tsx app/page.tsx
+import { WithdrawModal } from "@rhinestone/deposit-modal/reown";
+import "@rhinestone/deposit-modal/styles.css";
+import { useState, useCallback } from "react";
+import type { Address, Hex } from "viem";
+import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+
+export default function Home() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [safeAddress, setSafeAddress] = useState("");
+  const [sourceChain] = useState(8453); // Base
+  const [sourceToken] = useState(
+    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" // USDC
+  );
+  const [targetChain] = useState(42161); // Arbitrum
+  const [targetToken] = useState(
+    "0xaf88d065e77c8cC2239327C5EDb3A432268e5831" // USDC
+  );
+
+  const handleSignTransaction = useCallback(
+    async (request: SafeTransactionRequest): Promise<{ signature: Hex }> => {
+      // Implement your signing logic here
+      // This example assumes embedded wallet integration
+      const signature = await signWithEmbeddedWallet(request);
+      return { signature };
+    },
+    []
+  );
+
+  return (
+    <div>
+      <input
+        type="text"
+        value={safeAddress}
+        onChange={(e) => setSafeAddress(e.target.value)}
+        placeholder="Enter Safe address"
+      />
+
+      <button
+        onClick={() => setIsOpen(true)}
+        disabled={!safeAddress}
+      >
+        Open Withdraw Modal
+      </button>
+
+      <WithdrawModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        dappAddress={embeddedWalletAddress}
+        onSignTransaction={handleSignTransaction}
+        safeAddress={safeAddress as Address}
+        sourceChain={sourceChain}
+        sourceToken={sourceToken as Address}
+        targetChain={targetChain}
+        targetToken={targetToken as Address}
+        forceRegister={true}
+        waitForFinalTx={false}
+        sessionChainIds={[8453, 42161, 10]}
+        theme={{
+          mode: "light",
+          radius: "lg",
+        }}
+        branding={{
+          title: "Withdraw",
+          logoUrl: "https://github.com/rhinestonewtf.png",
+        }}
+        uiConfig={{
+          showLogo: false,
+          showStepper: false,
+          balance: {
+            title: "Safe balance",
+          },
+        }}
+        onWithdrawComplete={(data) => {
+          console.log("Complete:", data);
+          setIsOpen(false);
+        }}
+        onError={(error) => {
+          console.error("Error:", error);
+        }}
+      />
+    </div>
+  );
+}
+```
+
+## Safe Transaction Signing Deep Dive
+
+When using embedded wallets (like Privy), you need to properly sign Safe transactions. Here's how the demo implements it:
+
+```tsx app/embedded-withdraw-handler.tsx
+import { useWallets, getEmbeddedConnectedWallet } from "@privy-io/react-auth";
+import { hexToBytes, toHex, type Hex } from "viem";
+import type { SafeTransactionRequest } from "@rhinestone/deposit-modal/safe";
+
+export function useEmbeddedWithdrawSigning() {
+  const { wallets } = useWallets();
+
+  const handleSignTransaction = async (
+    request: SafeTransactionRequest
+  ): Promise<{ signature: Hex }> => {
+    const embeddedWallet = getEmbeddedConnectedWallet(wallets);
+    if (!embeddedWallet) {
+      throw new Error("No Privy embedded wallet found. Please log in first.");
+    }
+
+    // Switch to the Safe's chain
+    await embeddedWallet.switchChain(request.chainId);
+    const provider = await embeddedWallet.getEthereumProvider();
+
+    // Sign the Safe transaction hash
+    const rawSignature = (await provider.request({
+      method: "personal_sign",
+      params: [request.safeTxHash, embeddedWallet.address],
+    })) as Hex;
+
+    // Adjust v by +4 for Safe's eth_sign verification path
+    // Safe checks v > 30 and verifies via
+    // keccak256("\x19Ethereum Signed Message:\n32" + hash)
+    const sigBytes = hexToBytes(rawSignature);
+    sigBytes[64] += 4;
+    const signature = toHex(sigBytes);
+
+    return { signature };
+  };
+
+  return handleSignTransaction;
+}
+```
+
+<Warning>
+The signature adjustment (v+4) is critical for Safe compatibility. Without this adjustment, Safe will reject the signature.
+</Warning>
+
+## Validation Requirements
+
+<Steps>
+  <Step title="Valid Safe Address">
+    The Safe address must be a valid Ethereum address. The demo validates this:
+
+    ```tsx
+    import { isAddress } from "viem";
+
+    const isSafeAddressValid = isAddress(safeAddress, { strict: false });
+    ```
+  </Step>
+
+  <Step title="Signing Authority">
+    The connected wallet must be an owner of the Safe with signing permissions.
+  </Step>
+
+  <Step title="Sufficient Balance">
+    The Safe must have sufficient balance of the source token to complete the withdrawal.
+  </Step>
+
+  <Step title="Chain Match">
+    The Safe must be deployed on the specified `sourceChain`.
+  </Step>
+</Steps>
+
+## Testing Tips
+
+<Steps>
+  <Step title="Test with Demo">
+    Use the demo configurator to test different Safe addresses and withdrawal scenarios.
+  </Step>
+
+  <Step title="Verify Safe Ownership">
+    Ensure your test wallet is an owner of the Safe you're testing with.
+  </Step>
+
+  <Step title="Test Cross-Chain">
+    Verify withdrawals work across different source and destination chains.
+  </Step>
+
+  <Step title="Error Handling">
+    Test error cases like invalid Safe addresses, insufficient balance, and signature failures.
+  </Step>
+</Steps>
+
+## Common Issues
+
+<Accordion title="Invalid Safe Address Error">
+  **Problem**: The modal shows "Enter a valid Safe address to preview withdraw."
+
+  **Solution**: Ensure the Safe address is:
+  - A valid Ethereum address format
+  - An actual Safe contract deployed on the specified chain
+  - Not empty or malformed
+
+  ```tsx
+  import { isAddress } from "viem";
+
+  if (!isAddress(safeAddress, { strict: false })) {
+    console.error("Invalid Safe address");
+  }
+  ```
+</Accordion>
+
+<Accordion title="Signature Rejection">
+  **Problem**: Safe rejects the transaction signature.
+
+  **Solution**: Ensure you're adjusting the signature's v value by +4 for Safe compatibility (see the signing example above).
+</Accordion>
+
+<Accordion title="Insufficient Permissions">
+  **Problem**: Transaction fails with permission error.
+
+  **Solution**: Verify the connected wallet is an owner of the Safe with signing authority.
+</Accordion>
+
+<Accordion title="Chain Mismatch">
+  **Problem**: Transaction fails on submission.
+
+  **Solution**: Ensure the Safe is deployed on the `sourceChain` you specified.
+</Accordion>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Deposit Flow" icon="arrow-down" href="/guides/deposit-flow">
+    Learn about the deposit flow implementation
+  </Card>
+  <Card title="Embedded Wallets" icon="wallet" href="/guides/embedded-wallets">
+    Complete Privy integration guide for withdrawals
+  </Card>
+</CardGroup>

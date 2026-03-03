@@ -1,0 +1,318 @@
+---
+title: Session Signing
+description: Understanding session keys and authentication in the deposit widget
+---
+
+Session signing enables the deposit widget to perform gasless transactions on behalf of users by creating temporary session keys with limited permissions. This page explains how session keys work, how to configure them, and the differences between auto and custom scope modes.
+
+## What Are Session Keys?
+
+Session keys are temporary cryptographic keys that allow smart accounts to execute specific actions without requiring the user to sign every transaction. In the context of the deposit widget:
+
+<CardGroup cols={2}>
+  <Card title="Browser-Based" icon="browser">
+    Session keys are generated and stored locally in the user's browser
+  </Card>
+  <Card title="Limited Scope" icon="shield-halved">
+    Keys are authorized only for specific chains and operations
+  </Card>
+  <Card title="Time-Bound" icon="clock">
+    Sessions expire after a set period for security
+  </Card>
+  <Card title="Gasless UX" icon="bolt">
+    Users don't need to sign or pay gas for bridging operations
+  </Card>
+</CardGroup>
+
+## Session Signing Flow
+
+The session signing process follows these steps:
+
+<Steps>
+  <Step title="Session Key Generation">
+    When a user first interacts with the widget, a session owner key is created or loaded from local browser storage.
+    
+    ```typescript
+    // From app/docs/architecture/page.tsx:16
+    A2["Create/load local browser session owner key"]
+    ```
+  </Step>
+  
+  <Step title="Account Setup Check">
+    The client calls `/setup-account` to determine if the smart account needs registration.
+    
+    ```typescript
+    // From app/docs/architecture/page.tsx:93-94
+    title: "Account + session setup",
+    body: "Client calls /setup-account. If registration is needed, it signs session typed data and calls /register."
+    ```
+  </Step>
+  
+  <Step title="EIP-712 Signature">
+    If registration is required, the user signs an EIP-712 typed data message that authorizes the session key for specific operations.
+    
+    ```typescript
+    // From app/docs/architecture/page.tsx:19
+    A5["Sign EIP-712 session typed data"]
+    ```
+  </Step>
+  
+  <Step title="Registration">
+    The signed authorization is submitted to the backend via `/register`, creating the smart account on-chain with the session key enabled.
+  </Step>
+  
+  <Step title="Automatic Session Management">
+    During deposit processing, the processor automatically enables sessions on required chains:
+    
+    ```typescript
+    // From app/docs/architecture/page.tsx:105-106
+    title: "Processor execution",
+    body: "Processor dedupes again, emits deposit-received, optionally enables sessions, and submits bridging intent through Rhinestone SDK."
+    ```
+  </Step>
+</Steps>
+
+## Session Chain Configuration
+
+You can control which chains have sessions enabled using the `sessionChainIds` parameter.
+
+### Auto Mode (Recommended)
+
+When you don't specify `sessionChainIds`, the widget automatically determines which chains need sessions based on the deposit flow:
+
+```tsx
+<DepositModal
+  targetChain={8453}
+  targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+  // sessionChainIds not specified = auto mode
+/>
+```
+
+<Info>
+  **Auto mode** is the recommended approach for most applications. The widget intelligently enables sessions only where needed, reducing unnecessary on-chain operations.
+</Info>
+
+### Custom Mode
+
+For advanced use cases, you can explicitly specify which chains should have sessions enabled:
+
+```tsx
+<DepositModal
+  targetChain={8453}
+  targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+  sessionChainIds={[8453, 42161, 10]}
+/>
+```
+
+<Warning>
+  The target chain is **always** included in the session scope, even if you don't list it in `sessionChainIds`.
+</Warning>
+
+### Implementation Example
+
+From the demo configurator in `app/page.tsx:207-224`:
+
+```typescript
+const sessionChainIds = useMemo(() => {
+  if (!useCustomSessionChains) {
+    return undefined; // Auto mode
+  }
+  
+  const allowed = new Set(availableSessionChainIds);
+  const filtered = customSessionChainIds.filter((chainId) =>
+    allowed.has(chainId),
+  );
+  
+  if (filtered.length > 0) {
+    return filtered;
+  }
+  
+  // Fallback to target chain
+  return [targetChain];
+}, [
+  useCustomSessionChains,
+  availableSessionChainIds,
+  customSessionChainIds,
+  targetChain,
+]);
+```
+
+## Scope Comparison
+
+<Tabs>
+  <Tab title="Auto Scope">
+    **Advantages:**
+    - Widget handles session management automatically
+    - Optimizes for minimum on-chain operations
+    - Adapts to different deposit scenarios
+    - Less configuration needed
+    
+    **Best for:**
+    - Most applications
+    - Simple deposit flows
+    - When you want the widget to handle complexity
+    
+    **Example:**
+    ```tsx
+    <DepositModal
+      targetChain={8453}
+      targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      recipient="0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"
+    />
+    ```
+  </Tab>
+  
+  <Tab title="Custom Scope">
+    **Advantages:**
+    - Explicit control over session enablement
+    - Pre-enable sessions for chains you know users will need
+    - Useful for multi-chain applications
+    
+    **Best for:**
+    - Advanced integrations
+    - Applications with specific chain requirements
+    - When you want to pre-authorize multiple chains
+    
+    **Example:**
+    ```tsx
+    <DepositModal
+      targetChain={8453}
+      targetToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      sessionChainIds={[8453, 42161, 10, 137]}
+      recipient="0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"
+    />
+    ```
+  </Tab>
+</Tabs>
+
+## Session Enablement During Processing
+
+The processor enables sessions as needed during deposit processing:
+
+```mermaid
+flowchart LR
+  A[Deposit Received] --> B{Sessions Enabled?}
+  B -->|No| C[Enable Source Session]
+  C --> D[Enable Target Session]
+  D --> E[Submit Bridge Intent]
+  B -->|Yes| E
+  E --> F[Wait for Execution]
+```
+
+### Retry Behavior
+
+Session enablement uses the same retry logic as bridge submission:
+
+- **Attempts**: Up to 10 retries
+- **Backoff**: Exponential with base 1.2 (`1.2^attempt`)
+- **Failure**: Emits `bridge-failed` with error code `DEP-2`
+
+From `app/docs/architecture/page.tsx:117-119`:
+
+```typescript
+title: "Failure and stuck-transfer handling",
+body: "Processor retry loop: bridge submission and enable-session steps retry up to 10 attempts with exponential backoff (1.2^attempt)."
+```
+
+## Security Considerations
+
+<AccordionGroup>
+  <Accordion title="Session Key Storage">
+    Session keys are stored in the browser's local storage. This means:
+    - Keys are device-specific and don't sync across devices
+    - Clearing browser data removes the session key
+    - Users may need to re-authorize on new devices
+  </Accordion>
+  
+  <Accordion title="Limited Permissions">
+    Session keys are authorized only for:
+    - Specific chains (defined by `sessionChainIds`)
+    - Specific operations (deposit/withdraw flows)
+    - The duration of the session
+    
+    They **cannot** be used to drain funds or perform arbitrary operations.
+  </Accordion>
+  
+  <Accordion title="Account Recovery">
+    If a session key is lost or compromised:
+    - The user can still access their smart account with their main wallet
+    - Session keys can be revoked on-chain
+    - New session keys can be created at any time
+  </Accordion>
+  
+  <Accordion title="EIP-712 Signing">
+    The initial authorization uses EIP-712 typed data, which:
+    - Provides clear, human-readable permission details
+    - Is supported by all major wallets
+    - Allows users to verify exactly what they're authorizing
+  </Accordion>
+</AccordionGroup>
+
+## Common Session Chains
+
+The demo application supports these mainnet chains for sessions:
+
+| Chain | Chain ID | Common Use Case |
+|-------|----------|------------------|
+| Ethereum | 1 | Primary liquidity source |
+| Base | 8453 | Low-cost L2 transactions |
+| Arbitrum | 42161 | DeFi and trading |
+| Optimism | 10 | NFTs and gaming |
+| Polygon | 137 | High-volume applications |
+| BNB Chain | 56 | Cross-ecosystem bridges |
+| Abstract | 9745 | Emerging L2 |
+| Berachain | 1868 | DeFi protocols |
+
+<Note>
+  The available chains are defined in `@rhinestone/deposit-modal/constants` as `SOURCE_CHAINS`.
+</Note>
+
+## Troubleshooting
+
+### Session Not Working
+
+If users report session-related issues:
+
+1. **Check browser storage**: Verify that local storage is enabled and not cleared
+2. **Verify chain inclusion**: Ensure the required chains are in `sessionChainIds` (or use auto mode)
+3. **Review processor logs**: Check for `DEP-3` errors indicating missing session details
+4. **Test registration flow**: Confirm users are completing the EIP-712 signature step
+
+### Multiple Device Support
+
+Since session keys are stored locally:
+
+- Users need to authorize sessions on each device
+- Consider implementing a session sync mechanism for multi-device apps
+- Alternatively, guide users through re-authorization on new devices
+
+## Withdraw Flow Sessions
+
+For withdrawals from Safe accounts, session signing works similarly:
+
+```tsx
+<WithdrawModal
+  safeAddress="0x1234..."
+  sourceChain={8453}
+  sourceToken="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+  targetChain={1}
+  targetToken="0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+  sessionChainIds={[8453, 1]}
+  onSignTransaction={handleSignTransaction}
+/>
+```
+
+<Tip>
+  For embedded wallet flows, you can provide a custom `onSignTransaction` handler to sign Safe transactions programmatically.
+</Tip>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="sitemap" href="/technical/architecture">
+    Understand the complete system architecture
+  </Card>
+  <Card title="Theming" icon="palette" href="/technical/theming">
+    Customize the modal's appearance
+  </Card>
+</CardGroup>
