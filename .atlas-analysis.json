@@ -1,0 +1,61 @@
+{
+  "projectType": "frontend",
+  "projectName": "Rhinestone Deposit Widget Demo",
+  "projectDescription": "Interactive demo and configurator for the @rhinestone/deposit-modal SDK, showcasing deposit and withdraw flows with real-time preview.",
+  "theme": "palm",
+  "primaryColor": "#6e56cf",
+  "lightColor": "#9d7fe8",
+  "darkColor": "#5746a8",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get Started",
+        "pages": [
+          "introduction",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/configuration",
+          "guides/deposit-flow",
+          "guides/withdraw-flow",
+          "guides/embedded-wallets"
+        ]
+      },
+      {
+        "group": "Technical Details",
+        "pages": [
+          "technical/architecture",
+          "technical/session-signing",
+          "technical/theming"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/deposit-modal",
+          "reference/withdraw-modal",
+          "reference/troubleshooting"
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Interactive configurator with live preview",
+    "Deposit and withdraw modal flows",
+    "Customizable theming and appearance",
+    "Embedded wallet integration support",
+    "Session signing configuration",
+    "Multi-chain and multi-token support"
+  ],
+  "publicApiSurface": [
+    "DepositModal component",
+    "WithdrawModal component",
+    "Reown/WalletConnect integration",
+    "Privy embedded wallet support",
+    "Theme configuration API",
+    "UI configuration options"
+  ]
+}
